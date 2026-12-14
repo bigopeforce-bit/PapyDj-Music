@@ -8,6 +8,8 @@ object PlaybackSettings {
     val playbackSpeed = androidx.compose.runtime.mutableFloatStateOf(1f)
     val crossfadeSeconds = androidx.compose.runtime.mutableFloatStateOf(0f)
     val smartFadeEnabled = androidx.compose.runtime.mutableStateOf(true)
+    val hookTrimEnabled = androidx.compose.runtime.mutableStateOf(true)
+    val djConsoleOpen = androidx.compose.runtime.mutableStateOf(false)
     val smartMixInProgress = androidx.compose.runtime.mutableStateOf(false)
     val smartTransitionWindow = androidx.compose.runtime.mutableStateOf<TransitionWindow?>(null)
     val smartAnalysis = androidx.compose.runtime.mutableStateOf(SmartAnalysis())

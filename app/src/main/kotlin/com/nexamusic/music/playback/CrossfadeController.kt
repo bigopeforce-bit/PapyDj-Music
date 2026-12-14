@@ -130,6 +130,7 @@ class CrossfadeController(
     private var lastPlanVerdict = ""
     private var lastLoggedPlan: TransitionPlan? = null
     private var lastAnalysisPublishAt = 0L
+    private var lastHookTrimmedKey: String? = null
     private val timelineWindow = Timeline.Window()
 
     fun isTransitioning(): Boolean = phase != Phase.IDLE
@@ -235,15 +236,35 @@ class CrossfadeController(
     }
 
     private fun considerAutoTransition() {
+        if (AppSettings.djConsoleOpen.value) return
         val player = active()
         if (!player.isPlaying) return
         if (player.repeatMode == Player.REPEAT_MODE_ONE) return
+
+        val duration = player.duration
+        val currentItem = player.currentMediaItem
+        if (currentItem != null && duration != C.TIME_UNSET && duration > 70_000L &&
+            AppSettings.smartFadeEnabled.value && AppSettings.hookTrimEnabled.value
+        ) {
+            val key = "${currentItem.mediaId}@${player.currentMediaItemIndex}"
+            if (lastHookTrimmedKey != key) {
+                lastHookTrimmedKey = key
+                if (player.currentPosition < 5_000L) {
+                    val currentAnalysis = analysisFor(currentItem)
+                    val hookMs = resolveHookStartMs(currentAnalysis, duration)
+                    if (hookMs > 8_000L) {
+                        player.seekTo(hookMs)
+                        return
+                    }
+                }
+            }
+        }
+
         if (!player.hasNextMediaItem()) {
             AppSettings.smartTransitionWindow.value = null
             return
         }
 
-        val duration = player.duration
         if (duration == C.TIME_UNSET || duration <= 0L) return
         val now = SystemClock.elapsedRealtime()
         if (duration - player.currentPosition <= 30_000L && now - lastStreamWarmAt >= 20_000L) {
@@ -318,6 +339,38 @@ class CrossfadeController(
             null
         }
 
+        if (AppSettings.hookTrimEnabled.value && duration > 70_000L) {
+            val hookAnchorMs = resolveHookStartMs(currentAnalysis, duration)
+            val hookWindowEndMs = (hookAnchorMs + 45_000L).coerceAtMost(duration - 8_000L)
+            if (hookWindowEndMs > hookAnchorMs + 10_000L) {
+                val remainingToHookEnd = hookWindowEndMs - player.currentPosition
+                if (remainingToHookEnd <= ARM_LEAD_MS) {
+                    val nextHookCueMs = if (nextDuration > 70_000L) {
+                        resolveHookStartMs(nextAnalysis, nextDuration)
+                    } else {
+                        (plan.incomingCueTime * 1000).roundToLong()
+                    }
+                    val fade = plan.fadeMs.takeIf { it >= 3_000L } ?: 6_000L
+                    begin(
+                        fade,
+                        endMs = (hookWindowEndMs + fade).coerceAtMost(duration),
+                        smart = true,
+                        startAtMs = hookWindowEndMs,
+                        cueTimeMs = nextHookCueMs,
+                        playbackRate = plan.incomingPlaybackRate.takeIf { it > 0.5f } ?: 1f,
+                        renderStyle = Render(
+                            style = plan.transitionStyle,
+                            bassSwap = true,
+                            bassSwapFraction = 0.65,
+                            filterSweep = 0.35,
+                            vocalOverlap = 0.0,
+                        ),
+                    )
+                    return
+                }
+            }
+        }
+
         if (plan.blocked) return
 
         val fade = plan.fadeMs
@@ -366,6 +419,18 @@ class CrossfadeController(
                 "bpm=${currentAnalysis.bpm}/${nextAnalysis.bpm} " +
                 "conf=${currentAnalysis.beatConfidence}/${nextAnalysis.beatConfidence}",
         )
+    }
+
+    private fun resolveHookStartMs(analysis: TrackAnalysis, durationMs: Long): Long {
+        if (durationMs <= 70_000L) return 0L
+        val candidateSec = when {
+            analysis.mixInTime > 12.0 -> analysis.mixInTime
+            analysis.introEndTime > 12.0 -> analysis.introEndTime
+            else -> (durationMs / 1000.0) * 0.28
+        }
+        val minMs = 15_000L
+        val maxMs = (durationMs * 52L) / 100L
+        return (candidateSec * 1000.0).roundToLong().coerceIn(minMs, maxMs.coerceAtLeast(minMs))
     }
 
     private fun publishAnalysisState() {

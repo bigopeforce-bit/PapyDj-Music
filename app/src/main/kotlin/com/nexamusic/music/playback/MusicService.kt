@@ -113,6 +113,7 @@ import com.nexamusic.music.constants.TidalInstanceUrlKey
 import com.nexamusic.music.constants.AutoLoadMoreKey
 import com.nexamusic.music.constants.AutoSkipNextOnErrorKey
 import com.nexamusic.music.constants.AutoDjMixingEnabledKey
+import com.nexamusic.music.constants.HookFirstTrimEnabledKey
 import com.nexamusic.music.constants.CreativeTransitionsEnabledKey
 import com.nexamusic.music.constants.DjReverbTypeKey
 import com.nexamusic.music.constants.DjDelayTypeKey
@@ -1093,6 +1094,7 @@ class MusicService :
         val durationSeconds: Float,
         val autoMix: Boolean,
         val creative: Boolean,
+        val hookTrim: Boolean,
         val reverb: ReverbType,
         val delay: DelayType,
     )
@@ -1108,12 +1110,14 @@ class MusicService :
                 durationSeconds = seconds.coerceIn(1f, 12f),
                 autoMix = autoMix,
                 creative = autoMix && (prefs[CreativeTransitionsEnabledKey] ?: true),
+                hookTrim = autoMix && (prefs[HookFirstTrimEnabledKey] ?: true),
                 reverb = prefs[DjReverbTypeKey].toEnum(ReverbType.AUTO),
                 delay = prefs[DjDelayTypeKey].toEnum(DelayType.AUTO),
             )
         }.distinctUntilChanged().collect(scope) { preferences ->
             AppSettings.crossfadeSeconds.floatValue = if (preferences.enabled) preferences.durationSeconds else 0f
             AppSettings.smartFadeEnabled.value = preferences.autoMix
+            AppSettings.hookTrimEnabled.value = preferences.hookTrim
             if (!preferences.autoMix) trackAnalyzer?.cancelPending()
             djEngine.enabled = preferences.autoMix
             djEngine.creativeEnabled = preferences.creative

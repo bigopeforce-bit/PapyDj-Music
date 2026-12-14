@@ -17,6 +17,7 @@ import com.nexamusic.music.playback.audio.DjMixRecorderAudioProcessor
 import com.nexamusic.music.playback.audio.DjMixTapeRecorder
 import com.nexamusic.music.playback.audio.ReverbType
 import com.nexamusic.music.playback.smart.TrackAnalysis as SmartTrackAnalysis
+import com.nexamusic.music.data.settings.AppSettings
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -80,6 +81,7 @@ data class DjConsoleState(
     val isRecording: Boolean = false,
     val recordedMs: Long = 0L,
     val lastSavedMixPath: String? = null,
+    val hookTrimEnabled: Boolean = true,
 )
 
 /**
@@ -109,7 +111,11 @@ class DjRemixDeckController(
     private var crossfaderEngaged = false
 
     fun setConsoleOpen(open: Boolean) {
+        AppSettings.djConsoleOpen.value = open
         if (open) {
+            if (_state.value.crossfader <= -0.95f) {
+                primaryPlayer().volume = 1f
+            }
             ensureStandbyHasNextTrack()
             startPolling()
             syncSnapshot()
@@ -120,6 +126,34 @@ class DjRemixDeckController(
                 crossfaderEngaged = false
             }
         }
+    }
+
+    fun toggleHookTrim() {
+        AppSettings.hookTrimEnabled.value = !AppSettings.hookTrimEnabled.value
+        syncSnapshot()
+    }
+
+    fun jumpToHook(deckId: DeckId) {
+        val player = getOrCreatePlayer(deckId)
+        val mediaId = player.currentMediaItem?.mediaId ?: return
+        val smart = smartAnalysisFor(mediaId)
+        val dj = djEngine.analysisFor(mediaId)
+        val dur = player.duration.takeIf { it > 0L } ?: 200_000L
+        val hookMs = when {
+            smart != null && smart.mixInTime > 12.0 -> (smart.mixInTime * 1000.0).toLong()
+            dj != null && dj.energyProfile.isNotEmpty() -> {
+                val sec = EnergyProfile.introRiseSecond(dj.energyProfile)
+                if (sec > 8) sec * 1000L else (dur * 28L) / 100L
+            }
+            else -> (dur * 28L) / 100L
+        }.coerceIn(0L, (dur - 5_000L).coerceAtLeast(0L))
+        player.seekTo(hookMs)
+        if (!player.isPlaying) {
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            player.playWhenReady = true
+            player.play()
+        }
+        syncSnapshot()
     }
 
     private fun startPolling() {
@@ -479,6 +513,7 @@ class DjRemixDeckController(
                 isRecording = mixRecorder.isRecording.value,
                 recordedMs = mixRecorder.recordedMs.value,
                 lastSavedMixPath = mixRecorder.lastSavedPath.value,
+                hookTrimEnabled = AppSettings.hookTrimEnabled.value,
             )
         }
     }

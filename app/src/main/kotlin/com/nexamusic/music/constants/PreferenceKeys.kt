@@ -678,6 +678,7 @@ val SideBarCollapsedKey = booleanPreferencesKey("sideBarCollapsed")
 val PlayerLayoutOrderKey = stringPreferencesKey("playerLayoutOrder")
 val PlayerLayoutHiddenSlotsKey = stringPreferencesKey("playerLayoutHiddenSlots")
 val AutoDjMixingEnabledKey = booleanPreferencesKey("autoDjMixingEnabled")
+val HookFirstTrimEnabledKey = booleanPreferencesKey("hookFirstTrimEnabled")
 
 /** Corner radius (dp) for the app's floating bottom sheets (menus, dialogs). */
 val SheetCornerRadiusKey = floatPreferencesKey("sheetCornerRadius")

@@ -135,6 +135,29 @@ fun DjConsoleScreen(
                 Box(
                     modifier = Modifier
                         .clip(ContinuousRoundedRectangle(14.dp))
+                        .background(
+                            if (state.hookTrimEnabled) IosTheme.colors.systemOrange.copy(alpha = 0.25f)
+                            else IosTheme.colors.secondarySystemFill
+                        )
+                        .border(
+                            1.dp,
+                            if (state.hookTrimEnabled) IosTheme.colors.systemOrange else Color.White.copy(alpha = 0.1f),
+                            ContinuousRoundedRectangle(14.dp)
+                        )
+                        .clickable { controller.toggleHookTrim() }
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = if (state.hookTrimEnabled) "HOOK ON" else "HOOK OFF",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (state.hookTrimEnabled) IosTheme.colors.systemOrange else IosTheme.colors.secondaryLabel,
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(ContinuousRoundedRectangle(14.dp))
                         .background(IosTheme.colors.systemPurple.copy(alpha = 0.22f))
                         .border(1.dp, IosTheme.colors.systemPurple.copy(alpha = 0.45f), ContinuousRoundedRectangle(14.dp))
                         .clickable { navController.navigate("ai_dj_set") }
@@ -180,6 +203,7 @@ fun DjConsoleScreen(
                 onSeekFraction = { controller.seekToFraction(DeckId.A, it) },
                 onSeekBy = { controller.seekBy(DeckId.A, it) },
                 onLoadNext = { controller.loadNextFromQueue(DeckId.A) },
+                onJumpHook = { controller.jumpToHook(DeckId.A) },
                 onSyncBpm = { controller.syncBpm(DeckId.A) },
                 onToggleLoop = { beats -> controller.toggleLoop(DeckId.A, beats) },
                 onExitLoop = { controller.exitLoop(DeckId.A) },
@@ -196,6 +220,7 @@ fun DjConsoleScreen(
                 onSeekFraction = { controller.seekToFraction(DeckId.B, it) },
                 onSeekBy = { controller.seekBy(DeckId.B, it) },
                 onLoadNext = { controller.loadNextFromQueue(DeckId.B) },
+                onJumpHook = { controller.jumpToHook(DeckId.B) },
                 onSyncBpm = { controller.syncBpm(DeckId.B) },
                 onToggleLoop = { beats -> controller.toggleLoop(DeckId.B, beats) },
                 onExitLoop = { controller.exitLoop(DeckId.B) },
@@ -388,6 +413,7 @@ private fun DeckCard(
     onSeekFraction: (Float) -> Unit,
     onSeekBy: (Long) -> Unit,
     onLoadNext: () -> Unit,
+    onJumpHook: () -> Unit,
     onSyncBpm: () -> Unit,
     onToggleLoop: (Float) -> Unit,
     onExitLoop: () -> Unit,
@@ -509,10 +535,11 @@ private fun DeckCard(
         ) {
             SnapPill(label = "-10s", active = false, tint = accentColor) { onSeekBy(-10_000L) }
             SnapPill(label = "+10s", active = false, tint = accentColor) { onSeekBy(10_000L) }
-            SnapPill(label = "SYNC BPM", active = kotlin.math.abs(deck.tempoRatio - 1f) > 0.005f, tint = accentColor, modifier = Modifier.weight(1f)) {
+            SnapPill(label = "HOOK", active = false, tint = IosTheme.colors.systemOrange) { onJumpHook() }
+            SnapPill(label = "SYNC", active = kotlin.math.abs(deck.tempoRatio - 1f) > 0.005f, tint = accentColor, modifier = Modifier.weight(1f)) {
                 onSyncBpm()
             }
-            SnapPill(label = "NEXT TRACK", active = false, tint = accentColor, modifier = Modifier.weight(1f)) {
+            SnapPill(label = "NEXT", active = false, tint = accentColor, modifier = Modifier.weight(1f)) {
                 onLoadNext()
             }
         }
