@@ -95,7 +95,7 @@ object HookWindowPlanner {
         peakEnergyChorusStart(analysis, minHookSec, maxHookSec)?.let { return it }
 
         analysis.mixInCandidates
-            .filter { it.time.isFinite() && it in minHookSec..maxHookSec }
+            .filter { it.time.isFinite() && it.time in minHookSec..maxHookSec }
             .maxByOrNull { candidate ->
                 val typeBoost = when (candidate.type) {
                     "main_drop" -> 0.5

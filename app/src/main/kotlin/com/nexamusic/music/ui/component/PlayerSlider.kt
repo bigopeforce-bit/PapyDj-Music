@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexamusic.music.data.settings.AppSettings
-import com.nexamusic.music.ui.theme.AppTheme
+import com.nexamusic.music.ui.ios.compat.AppTheme
 import com.nexamusic.music.utils.makeTimeString
 import kotlin.math.abs
 import androidx.compose.ui.graphics.lerp as lerpColor
