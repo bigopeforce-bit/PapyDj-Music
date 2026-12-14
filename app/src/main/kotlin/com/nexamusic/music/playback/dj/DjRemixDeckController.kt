@@ -347,7 +347,7 @@ class DjRemixDeckController(
             DjEffectType.ECHO_FREEZE -> {
                 val delayProc = djEngine.delayFor(player)
                 if (enabling) {
-                    delayProc?.delayType = DelayType.TAPE_ECHO
+                    delayProc?.delayType = DelayType.TAPE
                     delayProc?.wetMix = 0.80f
                     delayProc?.frozen = true
                     delayProc?.dryLevel = 0f
