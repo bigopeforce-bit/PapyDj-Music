@@ -17,6 +17,7 @@ import com.nexamusic.music.playback.audio.DelayType
 import com.nexamusic.music.playback.audio.DjFilterAudioProcessor
 import com.nexamusic.music.playback.audio.DjMixRecorderAudioProcessor
 import com.nexamusic.music.playback.audio.DjMixTapeRecorder
+import com.nexamusic.music.playback.audio.DjModulationAudioProcessor
 import com.nexamusic.music.playback.audio.ReverbType
 import com.nexamusic.music.playback.audio.VocalSuppressionAudioProcessor
 import com.nexamusic.music.playback.smart.TrackAnalysis as SmartTrackAnalysis
@@ -30,6 +31,7 @@ import kotlin.math.max
 import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +43,7 @@ import kotlinx.coroutines.launch
 
 enum class DeckId { A, B }
 
-enum class DjEffectType { REVERB, DELAY, ECHO_FREEZE, TAPE_STOP }
+enum class DjEffectType { REVERB, DELAY, ECHO_FREEZE, TAPE_STOP, FLANGER, BITCRUSH }
 
 enum class CrossfaderCurve(val label: String) {
     SMOOTH("SMOOTH"),
@@ -62,6 +64,15 @@ data class RecordedMixInfo(
     val sizeKb: Long,
 )
 
+data class QueueTrackRow(
+    val index: Int,
+    val mediaId: String,
+    val title: String,
+    val artist: String,
+    val bpm: Float,
+    val camelotKey: String?,
+)
+
 data class DeckUiState(
     val id: DeckId,
     val mediaId: String? = null,
@@ -73,6 +84,7 @@ data class DeckUiState(
     val durationMs: Long = 0L,
     val bpm: Float = 0f,
     val anchorBeatMs: Float = 0f,
+    val beatIndex: Int = 0,
     val camelotKey: String? = null,
     val tempoRatio: Float = 1.0f,
     val keyLock: Boolean = true,
@@ -80,15 +92,19 @@ data class DeckUiState(
     val eqLowDb: Float = 0f,
     val eqMidDb: Float = 0f,
     val eqHighDb: Float = 0f,
+    val eqKillLow: Boolean = false,
+    val eqKillMid: Boolean = false,
+    val eqKillHigh: Boolean = false,
     val vocalSuppression: Float = 0f,
     val filterPosition: Float = 0f,
     val fxDepth: Float = 0.5f,
+    val delayBeatDiv: Float = 0.5f,
     val volume: Float = 1f,
     val loopActive: Boolean = false,
     val loopBeats: Float = 4f,
     val loopStartMs: Long = 0L,
     val loopEndMs: Long = 0L,
-    val hotCues: List<HotCuePoint?> = List(4) { null },
+    val hotCues: List<HotCuePoint?> = List(8) { null },
     val activeEffects: Set<DjEffectType> = emptySet(),
     val waveform: List<Float> = emptyList(),
 )
@@ -101,19 +117,22 @@ data class DjConsoleState(
     val splitCueEnabled: Boolean = false,
     val deckA: DeckUiState = DeckUiState(DeckId.A),
     val deckB: DeckUiState = DeckUiState(DeckId.B),
+    val phaseDriftMs: Int = 0,
     val isRecording: Boolean = false,
     val recordedMs: Long = 0L,
     val lastSavedMixPath: String? = null,
     val recordedMixes: List<RecordedMixInfo> = emptyList(),
+    val queueTracks: List<QueueTrackRow> = emptyList(),
     val hookTrimEnabled: Boolean = true,
     val nextDropCountdownSec: Int? = null,
     val harmonicMatchLabel: String? = null,
+    val statusBanner: String? = null,
 )
 
 /**
- * Coordinates dual-deck Pro DJ Remix controls (Deck A / Deck B), live waveforms,
- * beat-quantized loops, hot cues, beat jump, vinyl nudge, stems/vocal suppression,
- * 3-band EQ, sweep filter, live FX, 8-pad sampler, harmonic sort & WAV mix recording.
+ * Coordinates dual-deck Pro DJ Remix controls (Deck A / Deck B), phase-locked beat-sync,
+ * persistent 8 hot cues, beat roll, vinyl scratch/nudge, EQ kills, flanger/bitcrusher,
+ * 8-pad sampler, harmonic queue loader & dual-deck stereo WAV/M4A mix recording.
  */
 @UnstableApi
 class DjRemixDeckController(
@@ -128,13 +147,16 @@ class DjRemixDeckController(
     private val smartAnalysisFor: (String) -> SmartTrackAnalysis?,
     private val recorderFor: (Player) -> DjMixRecorderAudioProcessor?,
     private val vocalSuppressionFor: (Player) -> VocalSuppressionAudioProcessor? = { null },
+    private val modulationFor: (Player) -> DjModulationAudioProcessor? = { null },
 ) {
     private val _state = MutableStateFlow(DjConsoleState())
     val state: StateFlow<DjConsoleState> = _state.asStateFlow()
 
-    private val samplerSynth = DjSamplerSynth(scope)
+    private val cuePrefs by lazy { context.getSharedPreferences("pikadj_hotcues", Context.MODE_PRIVATE) }
+    private val samplerSynth = DjSamplerSynth(scope) { pcm -> mixRecorder.mixExternalMonoPcm(pcm) }
     private val hotCueStore = HashMap<String, MutableList<HotCuePoint?>>()
     private val tapeStopJobs = HashMap<DeckId, Job>()
+    private val rollReturnAnchor = HashMap<DeckId, Long>()
     private var pollJob: Job? = null
     private var crossfaderEngaged = false
 
@@ -255,6 +277,7 @@ class DjRemixDeckController(
                 setCrossfader(0f)
             }
         }
+        syncRecorderProcessors()
         syncSnapshot()
     }
 
@@ -280,8 +303,27 @@ class DjRemixDeckController(
             applyPlaybackParams(player, base.tempoRatio, base.keyLock)
             return
         }
-        val nudged = (base.tempoRatio + bendDelta.coerceIn(-0.08f, 0.08f)).coerceIn(0.80f, 1.25f)
+        val nudged = (base.tempoRatio + bendDelta.coerceIn(-0.10f, 0.10f)).coerceIn(0.75f, 1.30f)
         applyPlaybackParams(player, nudged, base.keyLock)
+    }
+
+    fun triggerBackspin(deckId: DeckId) {
+        val player = playerFor(deckId) ?: return
+        val base = _state.value.deck(deckId)
+        val startPos = player.currentPosition
+        scope.launch {
+            for (step in 1..6) {
+                val backMs = (player.currentPosition - 420L).coerceAtLeast(0L)
+                player.seekTo(backMs)
+                applyPlaybackParams(player, (base.tempoRatio * (1f - step * 0.12f)).coerceAtLeast(0.25f), false)
+                delay(55L)
+            }
+            if (base.slipMode) {
+                player.seekTo(startPos + 330L)
+            }
+            applyPlaybackParams(player, base.tempoRatio, base.keyLock)
+            syncSnapshot()
+        }
     }
 
     fun toggleSlipMode(deckId: DeckId) {
@@ -320,6 +362,18 @@ class DjRemixDeckController(
         }
     }
 
+    fun loadQueueIndexToDeck(queueIndex: Int, deckId: DeckId) {
+        val primary = primaryPlayer()
+        if (queueIndex !in 0 until primary.mediaItemCount) return
+        val item = primary.getMediaItemAt(queueIndex)
+        if (deckId == DeckId.A) {
+            primary.seekTo(queueIndex, 0L)
+        } else {
+            loadItemIntoPlayer(ensureStandbyPlayer(), item)
+        }
+        syncSnapshot()
+    }
+
     fun loadNextFromQueue(deckId: DeckId) {
         val primary = primaryPlayer()
         if (primary.mediaItemCount == 0) return
@@ -331,17 +385,9 @@ class DjRemixDeckController(
             }
             nextIdx = if (idx >= 0) (idx + 1) % primary.mediaItemCount else 0
         }
-        val item = primary.getMediaItemAt(nextIdx)
-        val target = getOrCreatePlayer(deckId)
-        if (deckId == DeckId.A) {
-            primary.seekTo(nextIdx, 0L)
-        } else {
-            loadItemIntoPlayer(target, item)
-        }
-        syncSnapshot()
+        loadQueueIndexToDeck(nextIdx, deckId)
     }
 
-    /** Reorders upcoming tracks in Deck A's queue by BPM proximity & harmonic Camelot compatibility. */
     fun sortQueueHarmonically(): Int {
         val primary = primaryPlayer()
         val curIdx = primary.currentMediaItemIndex
@@ -356,8 +402,7 @@ class DjRemixDeckController(
             abs(bpm - curBpm)
         }
         for (i in sorted.indices) {
-            val item = sorted[i].second
-            primary.replaceMediaItem(curIdx + 1 + i, item)
+            primary.replaceMediaItem(curIdx + 1 + i, sorted[i].second)
         }
         ensureStandbyHasNextTrack()
         syncSnapshot()
@@ -390,9 +435,7 @@ class DjRemixDeckController(
         val deckBPlayer = standbyPlayerIfCreated()
         deckAPlayer.volume = gainA
         deckBPlayer?.volume = gainB
-
-        val dominantPlayer = if (gainB > gainA && deckBPlayer?.isPlaying == true) deckBPlayer else deckAPlayer
-        recorderFor(dominantPlayer)?.let { mixRecorder.activeProcessor = it }
+        syncRecorderProcessors(gainA, gainB)
 
         _state.update {
             it.copy(
@@ -404,21 +447,53 @@ class DjRemixDeckController(
         }
     }
 
+    private fun syncRecorderProcessors(
+        gainA: Float = _state.value.deckA.volume,
+        gainB: Float = _state.value.deckB.volume,
+    ) {
+        val pA = primaryPlayer()
+        val pB = standbyPlayerIfCreated()
+        val recA = recorderFor(pA)
+        val recB = pB?.let(recorderFor)
+        if (gainB > gainA && pB?.isPlaying == true && recB != null) {
+            mixRecorder.activeProcessor = recB
+            mixRecorder.secondaryProcessor = if (pA.isPlaying) recA else null
+        } else {
+            mixRecorder.activeProcessor = recA
+            mixRecorder.secondaryProcessor = if (pB?.isPlaying == true) recB else null
+        }
+    }
+
     fun setTempo(deckId: DeckId, ratio: Float) {
         val clamped = ratio.coerceIn(0.85f, 1.15f)
         val keyLock = _state.value.deck(deckId).keyLock
         playerFor(deckId)?.let { applyPlaybackParams(it, clamped, keyLock) }
         updateDeckState(deckId) { it.copy(tempoRatio = clamped) }
+        updateBeatSyncedDelay(deckId)
     }
 
+    /** Phase-locked Beat Sync: matches BPM tempo AND aligns beat phase modulo 1 beat. */
     fun syncBpm(deckId: DeckId) {
         val otherId = if (deckId == DeckId.A) DeckId.B else DeckId.A
         val myState = _state.value.deck(deckId)
         val otherState = _state.value.deck(otherId)
         if (myState.bpm <= 0f || otherState.bpm <= 0f) return
+
         val targetEffectiveBpm = otherState.bpm * otherState.tempoRatio
         val newRatio = (targetEffectiveBpm / myState.bpm).coerceIn(0.85f, 1.15f)
         setTempo(deckId, newRatio)
+
+        val myPlayer = playerFor(deckId) ?: return
+        val beatMs = 60_000.0 / targetEffectiveBpm
+        val myPhase = ((myPlayer.currentPosition - myState.anchorBeatMs) % beatMs + beatMs) % beatMs
+        val otherPhase = ((otherState.positionMs - otherState.anchorBeatMs) % beatMs + beatMs) % beatMs
+        var delta = otherPhase - myPhase
+        if (delta > beatMs / 2.0) delta -= beatMs
+        if (delta < -beatMs / 2.0) delta += beatMs
+        if (abs(delta) > 18.0) {
+            myPlayer.seekTo((myPlayer.currentPosition + delta.roundToLong()).coerceAtLeast(0L))
+        }
+        syncSnapshot()
     }
 
     fun setEq(deckId: DeckId, lowDb: Float, midDb: Float, highDb: Float) {
@@ -428,14 +503,33 @@ class DjRemixDeckController(
         updateDeckState(deckId) {
             it.copy(eqLowDb = l, eqMidDb = m, eqHighDb = h)
         }
+        applyEqBands(deckId)
+    }
+
+    fun toggleEqKill(deckId: DeckId, band: Int) {
+        updateDeckState(deckId) { d ->
+            when (band) {
+                0 -> d.copy(eqKillLow = !d.eqKillLow)
+                1 -> d.copy(eqKillMid = !d.eqKillMid)
+                else -> d.copy(eqKillHigh = !d.eqKillHigh)
+            }
+        }
+        applyEqBands(deckId)
+    }
+
+    private fun applyEqBands(deckId: DeckId) {
+        val d = _state.value.deck(deckId)
+        val l = if (d.eqKillLow) -18.0 else d.eqLowDb.toDouble()
+        val m = if (d.eqKillMid) -18.0 else d.eqMidDb.toDouble()
+        val h = if (d.eqKillHigh) -18.0 else d.eqHighDb.toDouble()
         val player = getOrCreatePlayer(deckId)
         equalizerFor(player)?.applyProfile(
             ParametricEQ(
                 preamp = 0.0,
                 bands = listOf(
-                    ParametricEQBand(frequency = 120.0, gain = l.toDouble(), q = 0.707, filterType = FilterType.LSC, enabled = true),
-                    ParametricEQBand(frequency = 1000.0, gain = m.toDouble(), q = 1.0, filterType = FilterType.PK, enabled = true),
-                    ParametricEQBand(frequency = 8500.0, gain = h.toDouble(), q = 0.707, filterType = FilterType.HSC, enabled = true),
+                    ParametricEQBand(frequency = 120.0, gain = l, q = 0.707, filterType = FilterType.LSC, enabled = true),
+                    ParametricEQBand(frequency = 1000.0, gain = m, q = 1.0, filterType = FilterType.PK, enabled = true),
+                    ParametricEQBand(frequency = 8500.0, gain = h, q = 0.707, filterType = FilterType.HSC, enabled = true),
                 ),
             ),
         )
@@ -473,6 +567,19 @@ class DjRemixDeckController(
         }
     }
 
+    fun setDelayBeatDivision(deckId: DeckId, beats: Float) {
+        updateDeckState(deckId) { it.copy(delayBeatDiv = beats) }
+        updateBeatSyncedDelay(deckId)
+    }
+
+    private fun updateBeatSyncedDelay(deckId: DeckId) {
+        val d = _state.value.deck(deckId)
+        val player = playerFor(deckId) ?: return
+        val effBpm = (d.bpm.takeIf { it > 20f } ?: 120f) * d.tempoRatio
+        val ms = ((60_000.0 / effBpm) * d.delayBeatDiv).roundToLong()
+        djEngine.delayFor(player)?.setDelayMs(ms)
+    }
+
     fun setFxDepth(deckId: DeckId, depth: Float) {
         val clamped = depth.coerceIn(0.15f, 1.0f)
         updateDeckState(deckId) { it.copy(fxDepth = clamped) }
@@ -483,6 +590,12 @@ class DjRemixDeckController(
         }
         if (DjEffectType.DELAY in active || DjEffectType.ECHO_FREEZE in active) {
             djEngine.delayFor(player)?.wetMix = clamped * 0.85f
+        }
+        if (DjEffectType.FLANGER in active) {
+            modulationFor(player)?.flangerMix = clamped
+        }
+        if (DjEffectType.BITCRUSH in active) {
+            modulationFor(player)?.bitcrushAmount = clamped * 0.85f
         }
     }
 
@@ -505,6 +618,7 @@ class DjRemixDeckController(
                 }
             }
             DjEffectType.DELAY -> {
+                updateBeatSyncedDelay(deckId)
                 val delayProc = djEngine.delayFor(player)
                 val keepFreeze = DjEffectType.ECHO_FREEZE in updated
                 if (enabling) {
@@ -519,6 +633,7 @@ class DjRemixDeckController(
                 }
             }
             DjEffectType.ECHO_FREEZE -> {
+                updateBeatSyncedDelay(deckId)
                 val delayProc = djEngine.delayFor(player)
                 if (enabling) {
                     delayProc?.delayType = DelayType.TAPE
@@ -530,6 +645,12 @@ class DjRemixDeckController(
                     delayProc?.dryLevel = 1f
                     delayProc?.wetMix = if (DjEffectType.DELAY in updated) depth * 0.80f else 0f
                 }
+            }
+            DjEffectType.FLANGER -> {
+                modulationFor(player)?.flangerMix = if (enabling) depth else 0f
+            }
+            DjEffectType.BITCRUSH -> {
+                modulationFor(player)?.bitcrushAmount = if (enabling) depth * 0.85f else 0f
             }
             DjEffectType.TAPE_STOP -> {
                 tapeStopJobs.remove(deckId)?.cancel()
@@ -555,6 +676,21 @@ class DjRemixDeckController(
         updateDeckState(deckId) { it.copy(activeEffects = updated) }
     }
 
+    fun toggleBeatRoll(deckId: DeckId, beats: Float) {
+        val currentDeck = _state.value.deck(deckId)
+        if (currentDeck.loopActive && abs(currentDeck.loopBeats - beats) < 0.01f) {
+            exitLoop(deckId)
+            rollReturnAnchor.remove(deckId)?.let { anchor ->
+                if (currentDeck.slipMode) {
+                    playerFor(deckId)?.seekTo(anchor + 500L)
+                }
+            }
+            return
+        }
+        playerFor(deckId)?.let { rollReturnAnchor[deckId] = it.currentPosition }
+        toggleLoop(deckId, beats)
+    }
+
     fun toggleLoop(deckId: DeckId, beats: Float) {
         val currentDeck = _state.value.deck(deckId)
         if (currentDeck.loopActive && abs(currentDeck.loopBeats - beats) < 0.01f) {
@@ -563,16 +699,16 @@ class DjRemixDeckController(
         }
         val player = getOrCreatePlayer(deckId)
         val effBpm = (currentDeck.bpm.takeIf { it > 20f } ?: 120f) * currentDeck.tempoRatio
-        val loopMs = ((60_000.0 / effBpm) * beats).toLong().coerceIn(220L, 16_000L)
+        val loopMs = ((60_000.0 / effBpm) * beats).toLong().coerceIn(110L, 16_000L)
         val startMs = quantizePosition(deckId, max(0L, player.currentPosition))
         val dur = player.duration.takeIf { it > 0L }
         val endMs = if (dur != null) minOf(dur - 50L, startMs + loopMs) else startMs + loopMs
         updateDeckState(deckId) {
             it.copy(
-                loopActive = endMs > startMs + 150L,
+                loopActive = endMs > startMs + 90L,
                 loopBeats = beats,
                 loopStartMs = startMs,
-                loopEndMs = max(startMs + 200L, endMs),
+                loopEndMs = max(startMs + 100L, endMs),
             )
         }
     }
@@ -582,7 +718,7 @@ class DjRemixDeckController(
     }
 
     fun triggerOrSetHotCue(deckId: DeckId, slot: Int) {
-        if (slot !in 0..3) return
+        if (slot !in 0..7) return
         val player = getOrCreatePlayer(deckId)
         val mediaId = player.currentMediaItem?.mediaId ?: return
         val list = hotCuesFor(mediaId)
@@ -606,15 +742,17 @@ class DjRemixDeckController(
             val pos = quantizePosition(deckId, max(0L, player.currentPosition))
             val label = "CUE ${slot + 1}"
             list[slot] = HotCuePoint(slot = slot, positionMs = pos, label = label)
+            persistHotCues(mediaId, list)
             updateDeckState(deckId) { it.copy(hotCues = list.toList()) }
         }
     }
 
     fun clearHotCue(deckId: DeckId, slot: Int) {
-        if (slot !in 0..3) return
+        if (slot !in 0..7) return
         val mediaId = _state.value.deck(deckId).mediaId ?: return
         val list = hotCuesFor(mediaId)
         list[slot] = null
+        persistHotCues(mediaId, list)
         updateDeckState(deckId) { it.copy(hotCues = list.toList()) }
     }
 
@@ -625,12 +763,7 @@ class DjRemixDeckController(
             syncSnapshot()
             false
         } else {
-            val activePlayer = if (_state.value.crossfader > 0.25f && standbyPlayerIfCreated()?.isPlaying == true) {
-                standbyPlayerIfCreated() ?: primaryPlayer()
-            } else {
-                primaryPlayer()
-            }
-            recorderFor(activePlayer)?.let { mixRecorder.activeProcessor = it }
+            syncRecorderProcessors()
             val started = mixRecorder.startRecording(context)
             syncSnapshot()
             started
@@ -656,6 +789,26 @@ class DjRemixDeckController(
         p.prepare()
         p.play()
         syncSnapshot()
+    }
+
+    fun shareSavedMix(path: String) {
+        mixRecorder.shareMix(context, path)
+    }
+
+    fun renameSavedMix(path: String, newName: String) {
+        mixRecorder.renameMix(path, newName)
+        refreshMixHistory()
+    }
+
+    fun exportSavedMixToM4a(wavPath: String) {
+        scope.launch(Dispatchers.IO) {
+            _state.update { it.copy(statusBanner = "Encoding M4A...") }
+            val out = mixRecorder.exportMixToM4a(wavPath)
+            refreshMixHistory()
+            _state.update {
+                it.copy(statusBanner = if (out != null) "Exported ${File(out).name}" else "M4A export failed")
+            }
+        }
     }
 
     fun deleteSavedMix(path: String) {
@@ -700,17 +853,49 @@ class DjRemixDeckController(
         _state.update { current ->
             val nextA = snapshotDeck(current.deckA, pA)
             val nextB = if (pB != null) snapshotDeck(current.deckB, pB) else current.deckB.copy(isPlaying = false)
+            val drift = computePhaseDriftMs(nextA, nextB)
+            val queueRows = buildQueueRows(pA)
             current.copy(
                 deckA = nextA,
                 deckB = nextB,
+                phaseDriftMs = drift,
                 isRecording = mixRecorder.isRecording.value,
                 recordedMs = mixRecorder.recordedMs.value,
                 lastSavedMixPath = mixRecorder.lastSavedPath.value,
+                queueTracks = queueRows,
                 hookTrimEnabled = AppSettings.hookTrimEnabled.value,
                 nextDropCountdownSec = AppSettings.nextDropCountdownSec.value,
                 harmonicMatchLabel = camelotCompatibility(nextA.camelotKey, nextB.camelotKey),
             )
         }
+    }
+
+    private fun buildQueueRows(primary: ExoPlayer): List<QueueTrackRow> {
+        val count = primary.mediaItemCount.coerceAtMost(25)
+        return (0 until count).map { idx ->
+            val item = primary.getMediaItemAt(idx)
+            val meta = item.metadata
+            val dj = djEngine.analysisFor(item.mediaId)
+            QueueTrackRow(
+                index = idx,
+                mediaId = item.mediaId,
+                title = meta?.title ?: item.mediaMetadata.title?.toString() ?: "Track ${idx + 1}",
+                artist = meta?.artists?.joinToString(", ") { it.name } ?: item.mediaMetadata.artist?.toString().orEmpty(),
+                bpm = dj?.grid?.bpm ?: 0f,
+                camelotKey = dj?.key?.takeIf { it.confidence >= MusicalKey.MIN_USABLE_CONFIDENCE }?.camelot,
+            )
+        }
+    }
+
+    private fun computePhaseDriftMs(a: DeckUiState, b: DeckUiState): Int {
+        if (a.bpm <= 20f || b.bpm <= 20f) return 0
+        val beatMs = 60_000.0 / (a.bpm * a.tempoRatio)
+        val pA = ((a.positionMs - a.anchorBeatMs) % beatMs + beatMs) % beatMs
+        val pB = ((b.positionMs - b.anchorBeatMs) % beatMs + beatMs) % beatMs
+        var diff = pB - pA
+        if (diff > beatMs / 2.0) diff -= beatMs
+        if (diff < -beatMs / 2.0) diff += beatMs
+        return diff.toInt()
     }
 
     private fun camelotCompatibility(keyA: String?, keyB: String?): String? {
@@ -746,7 +931,13 @@ class DjRemixDeckController(
             ?: smartAnalysis?.key?.takeIf { it.isNotBlank() }
             ?: if (changedTrack) null else prev.camelotKey
 
-        val cues = if (mediaId != null) hotCuesFor(mediaId, djAnalysis, smartAnalysis).toList() else List(4) { null }
+        val pos = max(0L, player.currentPosition)
+        val beatIdx = if (bpm > 20f) {
+            val beatMs = 60_000f / (bpm * prev.tempoRatio)
+            (((pos - anchorMs) / beatMs).toInt() and 3)
+        } else 0
+
+        val cues = if (mediaId != null) hotCuesFor(mediaId, djAnalysis, smartAnalysis).toList() else List(8) { null }
         val waveform = buildWaveform(mediaId, djAnalysis, smartAnalysis, prev.waveform, changedTrack)
 
         return prev.copy(
@@ -757,10 +948,11 @@ class DjRemixDeckController(
                 ?: "Load from queue or Up Next",
             artworkUrl = meta?.thumbnailUrl ?: item?.mediaMetadata?.artworkUri?.toString(),
             isPlaying = player.isPlaying,
-            positionMs = max(0L, player.currentPosition),
+            positionMs = pos,
             durationMs = max(0L, player.duration),
             bpm = bpm,
             anchorBeatMs = anchorMs,
+            beatIndex = beatIdx,
             camelotKey = camelot,
             loopActive = if (changedTrack) false else prev.loopActive,
             hotCues = cues,
@@ -774,20 +966,43 @@ class DjRemixDeckController(
         smartAnalysis: SmartTrackAnalysis? = smartAnalysisFor(mediaId),
     ): MutableList<HotCuePoint?> {
         return hotCueStore.getOrPut(mediaId) {
-            val list = MutableList<HotCuePoint?>(4) { null }
-            val hookMs = when {
-                smartAnalysis != null && smartAnalysis.mixInTime > 1.0 -> (smartAnalysis.mixInTime * 1000.0).toLong()
-                djAnalysis != null && djAnalysis.energyProfile.isNotEmpty() -> {
-                    val riseSec = EnergyProfile.introRiseSecond(djAnalysis.energyProfile)
-                    if (riseSec > 0) riseSec * 1000L else 0L
+            val list = MutableList<HotCuePoint?>(8) { null }
+            val saved = cuePrefs.getString(mediaId, null)
+            if (!saved.isNullOrBlank()) {
+                saved.split(";").forEach { entry ->
+                    val parts = entry.split("|")
+                    if (parts.size >= 3) {
+                        val slot = parts[0].toIntOrNull()
+                        val pos = parts[1].toLongOrNull()
+                        val lbl = parts[2]
+                        if (slot != null && slot in 0..7 && pos != null) {
+                            list[slot] = HotCuePoint(slot, pos, lbl, lbl == "HOOK")
+                        }
+                    }
                 }
-                else -> 0L
             }
-            if (hookMs > 0L) {
-                list[0] = HotCuePoint(slot = 0, positionMs = hookMs, label = "HOOK", isAutoHook = true)
+            if (list[0] == null) {
+                val hookMs = when {
+                    smartAnalysis != null && smartAnalysis.mixInTime > 1.0 -> (smartAnalysis.mixInTime * 1000.0).toLong()
+                    djAnalysis != null && djAnalysis.energyProfile.isNotEmpty() -> {
+                        val riseSec = EnergyProfile.introRiseSecond(djAnalysis.energyProfile)
+                        if (riseSec > 0) riseSec * 1000L else 0L
+                    }
+                    else -> 0L
+                }
+                if (hookMs > 0L) {
+                    list[0] = HotCuePoint(slot = 0, positionMs = hookMs, label = "HOOK", isAutoHook = true)
+                }
             }
             list
         }
+    }
+
+    private fun persistHotCues(mediaId: String, list: List<HotCuePoint?>) {
+        val serialized = list.mapNotNull { c ->
+            c?.let { "${it.slot}|${it.positionMs}|${it.label.replace("|", "").replace(";", "")}" }
+        }.joinToString(";")
+        cuePrefs.edit().putString(mediaId, serialized).apply()
     }
 
     private fun buildWaveform(

@@ -249,13 +249,11 @@ class CrossfadeController(
             val key = "${currentItem.mediaId}@${player.currentMediaItemIndex}"
             if (lastHookTrimmedKey != key) {
                 lastHookTrimmedKey = key
-                if (player.currentPosition < 5_000L) {
-                    val currentAnalysis = analysisFor(currentItem)
-                    val hookMs = resolveHookStartMs(currentAnalysis, duration)
-                    if (hookMs > 8_000L) {
-                        player.seekTo(hookMs)
-                        return
-                    }
+                val currentAnalysis = analysisFor(currentItem)
+                val hookMs = resolveHookStartMs(currentAnalysis, duration)
+                if (player.currentPosition < (hookMs - 6_000L).coerceAtMost(14_000L) && hookMs > 8_000L) {
+                    player.seekTo(hookMs)
+                    return
                 }
             }
         }
@@ -342,15 +340,21 @@ class CrossfadeController(
         val winSec = AppSettings.hookWindowSeconds.intValue
         if (AppSettings.hookTrimEnabled.value && winSec > 0 && duration > 70_000L) {
             val hookAnchorMs = resolveHookStartMs(currentAnalysis, duration)
-            val hookWindowEndMs = (hookAnchorMs + winSec * 1000L).coerceAtMost(duration - 8_000L)
+            var hookWindowEndMs = (hookAnchorMs + winSec * 1000L).coerceAtMost(duration - 8_000L)
+            if (currentAnalysis.bpm > 20.0) {
+                val phraseMs = (60_000.0 / currentAnalysis.bpm) * 16.0
+                val phrases = ((hookWindowEndMs - hookAnchorMs) / phraseMs).roundToLong().coerceAtLeast(1L)
+                hookWindowEndMs = (hookAnchorMs + (phrases * phraseMs).roundToLong()).coerceAtMost(duration - 8_000L)
+            }
             if (hookWindowEndMs > hookAnchorMs + 10_000L) {
                 val remainingToHookEnd = hookWindowEndMs - player.currentPosition
                 AppSettings.nextDropCountdownSec.value = (remainingToHookEnd / 1000L).toInt().coerceAtLeast(0)
                 if (remainingToHookEnd <= ARM_LEAD_MS) {
-                    val nextHookCueMs = if (nextDuration > 70_000L) {
-                        resolveHookStartMs(nextAnalysis, nextDuration)
-                    } else {
-                        (plan.incomingCueTime * 1000).roundToLong()
+                    val nextHookCueMs = when {
+                        nextDuration > 70_000L -> resolveHookStartMs(nextAnalysis, nextDuration)
+                        nextAnalysis.mixInTime > 12.0 -> (nextAnalysis.mixInTime * 1000.0).roundToLong()
+                        nextAnalysis.introEndTime > 12.0 -> (nextAnalysis.introEndTime * 1000.0).roundToLong()
+                        else -> 42_000L
                     }
                     val fade = plan.fadeMs.takeIf { it >= 3_000L } ?: 6_000L
                     begin(

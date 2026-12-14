@@ -215,6 +215,7 @@ import com.nexamusic.music.playback.audio.DjTailAudioProcessor
 import com.nexamusic.music.playback.audio.DjAmbienceAudioProcessor
 import com.nexamusic.music.playback.audio.DjMixRecorderAudioProcessor
 import com.nexamusic.music.playback.audio.DjMixTapeRecorder
+import com.nexamusic.music.playback.audio.DjModulationAudioProcessor
 import com.nexamusic.music.playback.audio.ReverbType
 import com.nexamusic.music.playback.audio.DelayType
 import com.nexamusic.music.playback.audio.DjMixPlan
@@ -497,6 +498,7 @@ class MusicService :
     private val playerSpatialProcessors = HashMap<Player, SpatialAudioProcessor>()
     private val playerVocalSuppressionProcessors = HashMap<Player, VocalSuppressionAudioProcessor>()
     private val playerMixRecorders = HashMap<Player, DjMixRecorderAudioProcessor>()
+    private val playerModulationProcessors = HashMap<Player, DjModulationAudioProcessor>()
     private val djMixRecorder = DjMixTapeRecorder()
 
     private val instantSilenceSkipEnabled = MutableStateFlow(false)
@@ -573,6 +575,7 @@ class MusicService :
             smartAnalysisFor = { mediaId -> trackAnalyzer?.analysisFor(mediaId) },
             recorderFor = { target -> playerMixRecorders[target] },
             vocalSuppressionFor = { target -> playerVocalSuppressionProcessors[target] },
+            modulationFor = { target -> playerModulationProcessors[target] },
         )
     }
 
@@ -824,6 +827,7 @@ class MusicService :
             while (isActive) {
                 delay(VOLUME_WATCHDOG_MS)
                 if (player.isPlaying && !isMuted.value && crossfade?.isTransitioning() != true &&
+                    !AppSettings.djConsoleOpen.value &&
                     duckVolumeRestoreJob == null && player.volume < MIN_AUDIBLE_VOLUME &&
                     playerVolume.value >= MIN_AUDIBLE_VOLUME
                 ) {
@@ -1434,6 +1438,7 @@ class MusicService :
         val djTail = DjTailAudioProcessor()
         val djDelay = DelayAudioProcessor()
         val djAmbience = DjAmbienceAudioProcessor()
+        val djModulation = DjModulationAudioProcessor()
         val djRecorder = DjMixRecorderAudioProcessor(djMixRecorder)
         val spatialProcessor = SpatialAudioProcessor()
         val vocalSuppressionProcessor = VocalSuppressionAudioProcessor()
@@ -1447,7 +1452,7 @@ class MusicService :
             .setRenderersFactory(
                 streamResolver.createRenderersFactory(
                     eqProcessor, silenceProcessor, stallWatchdog, bpmAnalyzer, spatialProcessor, vocalSuppressionProcessor,
-                    djFilter, djTail, djDelay, djAmbience, djRecorder, analysisOnly,
+                    djFilter, djTail, djDelay, djAmbience, djModulation, djRecorder, analysisOnly,
                 )
             )
             .setLoadControl(
@@ -1481,6 +1486,7 @@ class MusicService :
             playerStallWatchdogs[player] = stallWatchdog
             playerSpatialProcessors[player] = spatialProcessor
             playerVocalSuppressionProcessors[player] = vocalSuppressionProcessor
+            playerModulationProcessors[player] = djModulation
             playerMixRecorders[player] = djRecorder
             if (role == PlayerRole.SESSION || djMixRecorder.activeProcessor == null) {
                 djMixRecorder.activeProcessor = djRecorder
@@ -1503,6 +1509,7 @@ class MusicService :
         playerStallWatchdogs.remove(target)
         playerSpatialProcessors.remove(target)
         playerVocalSuppressionProcessors.remove(target)
+        playerModulationProcessors.remove(target)
         playerMixRecorders.remove(target)
         target.release()
     }
@@ -3913,6 +3920,7 @@ class MusicService :
             djTail: DjTailAudioProcessor,
             djDelay: DelayAudioProcessor,
             djAmbience: DjAmbienceAudioProcessor,
+            djModulation: DjModulationAudioProcessor,
             djRecorder: DjMixRecorderAudioProcessor,
             analysisOnly: Boolean,
         ) =
@@ -3942,6 +3950,7 @@ class MusicService :
                                 djTail,
                                 djDelay,
                                 djAmbience,
+                                djModulation,
                                 djRecorder,
                             ),
                             SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),

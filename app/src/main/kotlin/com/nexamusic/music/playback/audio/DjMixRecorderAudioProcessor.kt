@@ -1,7 +1,13 @@
 package com.nexamusic.music.playback.audio
 
 import android.content.Context
+import android.content.Intent
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.os.Environment
+import androidx.core.content.FileProvider
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
@@ -11,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -18,10 +25,13 @@ import java.nio.ByteOrder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.tanh
 
 /**
- * Shared WAV mix recorder coordinated across active/standby DJ decks so crossfades
- * and deck handoffs capture continuously into one PCM16 WAV file.
+ * Dual-deck stereo PCM16 WAV mix recorder with soft-clip limiting, sampler summing,
+ * Mix History management, FileProvider sharing, and AAC (.m4a) export.
  */
 class DjMixTapeRecorder {
     private val lock = Any()
@@ -31,8 +41,16 @@ class DjMixTapeRecorder {
     private var sampleRate: Int = 44100
     private var channelCount: Int = 2
 
+    // Pending standby/secondary deck PCM bytes to sum with primary deck
+    private val secondaryQueue = ArrayDeque<ByteArray>()
+    private val samplerQueue = ArrayDeque<ShortArray>()
+    private var secondaryQueuedBytes = 0
+
     @Volatile
     var activeProcessor: Any? = null
+
+    @Volatile
+    var secondaryProcessor: Any? = null
 
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
@@ -55,6 +73,9 @@ class DjMixTapeRecorder {
             outputFile = file
             stream = fos
             bytesWritten = 0L
+            secondaryQueue.clear()
+            samplerQueue.clear()
+            secondaryQueuedBytes = 0
             _recordedMs.value = 0L
             _isRecording.value = true
             true
@@ -63,9 +84,94 @@ class DjMixTapeRecorder {
         }
     }
 
+    fun mixExternalMonoPcm(pcm: ShortArray) {
+        if (!_isRecording.value || pcm.isEmpty()) return
+        synchronized(lock) {
+            if (samplerQueue.size < 32) {
+                samplerQueue.addLast(pcm)
+            }
+        }
+    }
+
+    internal fun onPcmChunk(source: Any, pcm: ByteArray, rate: Int, channels: Int) {
+        if (!_isRecording.value) return
+        val isPrimary = activeProcessor === source
+        val isSecondary = !isPrimary && secondaryProcessor === source
+        if (!isPrimary && !isSecondary) return
+
+        synchronized(lock) {
+            if (!_isRecording.value) return
+            if (isSecondary) {
+                if (secondaryQueuedBytes < 65536) {
+                    secondaryQueue.addLast(pcm)
+                    secondaryQueuedBytes += pcm.size
+                }
+                return
+            }
+
+            val outStream = stream ?: return
+            if (bytesWritten == 0L && rate > 0 && channels in 1..2) {
+                sampleRate = rate
+                channelCount = channels
+            }
+
+            val finalBytes = if (secondaryQueue.isEmpty() && samplerQueue.isEmpty()) {
+                pcm
+            } else {
+                mixWithSecondaryAndSampler(pcm, channelCount)
+            }
+
+            runCatching {
+                outStream.write(finalBytes)
+                bytesWritten += finalBytes.size
+                val bytesPerSec = sampleRate.toLong() * channelCount * 2L
+                if (bytesPerSec > 0) {
+                    _recordedMs.value = (bytesWritten * 1000L) / bytesPerSec
+                }
+            }
+        }
+    }
+
+    private fun mixWithSecondaryAndSampler(primary: ByteArray, ch: Int): ByteArray {
+        val sampleCount = primary.size / 2
+        val out = ByteArray(primary.size)
+        val inBuf = ByteBuffer.wrap(primary).order(ByteOrder.LITTLE_ENDIAN)
+        val outBuf = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
+
+        val secShorts = if (secondaryQueue.isNotEmpty()) {
+            val secBytes = secondaryQueue.removeFirst()
+            secondaryQueuedBytes = (secondaryQueuedBytes - secBytes.size).coerceAtLeast(0)
+            ByteBuffer.wrap(secBytes).order(ByteOrder.LITTLE_ENDIAN)
+        } else null
+
+        val smp = if (samplerQueue.isNotEmpty()) samplerQueue.removeFirst() else null
+        val smpLen = smp?.size ?: 0
+
+        for (i in 0 until sampleCount) {
+            var sum = inBuf.short / 32768.0
+            if (secShorts != null && secShorts.remaining() >= 2) {
+                sum += secShorts.short / 32768.0
+            }
+            if (smp != null) {
+                val frameIdx = i / ch
+                if (frameIdx < smpLen) {
+                    sum += smp[frameIdx] / 32768.0
+                }
+            }
+            // Soft-clip knee limiter via tanh
+            val limited = tanh(sum)
+            outBuf.putShort((limited * 32767.0).roundToInt().coerceIn(-32767, 32767).toShort())
+        }
+        return out
+    }
+
     fun listRecordedMixes(context: Context): List<File> =
         resolveMixDir(context)
-            .listFiles { file -> file.isFile && file.extension.equals("wav", ignoreCase = true) && file.length() > 44L }
+            .listFiles { file ->
+                file.isFile &&
+                    (file.extension.equals("wav", ignoreCase = true) || file.extension.equals("m4a", ignoreCase = true)) &&
+                    file.length() > 44L
+            }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
 
@@ -74,6 +180,110 @@ class DjMixTapeRecorder {
         if (_lastSavedPath.value == path) _lastSavedPath.value = null
         f.exists() && f.delete()
     }.getOrDefault(false)
+
+    fun renameMix(oldPath: String, newBaseName: String): String? = runCatching {
+        val src = File(oldPath)
+        if (!src.exists()) return@runCatching null
+        val clean = newBaseName.trim().replace(Regex("[^a-zA-Z0-9._ -]"), "_").ifBlank { return@runCatching null }
+        val ext = src.extension.ifBlank { "wav" }
+        val dstName = if (clean.endsWith(".$ext", ignoreCase = true)) clean else "$clean.$ext"
+        val dst = File(src.parentFile, dstName)
+        if (src.renameTo(dst)) dst.absolutePath else null
+    }.getOrNull()
+
+    fun shareMix(context: Context, path: String) {
+        runCatching {
+            val file = File(path)
+            if (!file.exists()) return
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", file)
+            val mime = if (file.extension.equals("m4a", ignoreCase = true)) "audio/mp4" else "audio/wav"
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(Intent.createChooser(intent, "Share PikaDJ Mix").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    fun exportMixToM4a(wavPath: String): String? = runCatching {
+        val wav = File(wavPath)
+        if (!wav.exists() || wav.length() <= 44L) return@runCatching null
+        val outFile = File(wav.parentFile, wav.nameWithoutExtension + ".m4a")
+        val header = ByteArray(44)
+        FileInputStream(wav).use { fis ->
+            if (fis.read(header) < 44) return@runCatching null
+            val hdrBuf = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+            val ch = hdrBuf.getShort(22).toInt().coerceIn(1, 2)
+            val rate = hdrBuf.getInt(24).coerceIn(8000, 96000)
+
+            val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, ch).apply {
+                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                setInteger(MediaFormat.KEY_BIT_RATE, 192_000)
+                setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+            }
+            val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+
+            val muxer = MediaMuxer(outFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            var trackIndex = -1
+            var muxerStarted = false
+            val bufInfo = MediaCodec.BufferInfo()
+            val chunk = ByteArray(4096)
+            var inputDone = false
+            var outputDone = false
+            var totalFrames = 0L
+
+            while (!outputDone) {
+                if (!inputDone) {
+                    val inIdx = codec.dequeueInputBuffer(10_000L)
+                    if (inIdx >= 0) {
+                        val inBuf = codec.getInputBuffer(inIdx) ?: continue
+                        inBuf.clear()
+                        val maxRead = min(chunk.size, inBuf.remaining())
+                        val read = fis.read(chunk, 0, maxRead)
+                        if (read < 0) {
+                            codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            inBuf.put(chunk, 0, read)
+                            val ptsUs = (totalFrames * 1_000_000L) / rate
+                            totalFrames += (read / (2 * ch))
+                            codec.queueInputBuffer(inIdx, 0, read, ptsUs, 0)
+                        }
+                    }
+                }
+                val outIdx = codec.dequeueOutputBuffer(bufInfo, 10_000L)
+                when {
+                    outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        if (!muxerStarted) {
+                            trackIndex = muxer.addTrack(codec.outputFormat)
+                            muxer.start()
+                            muxerStarted = true
+                        }
+                    }
+                    outIdx >= 0 -> {
+                        val outBuf = codec.getOutputBuffer(outIdx)
+                        if (outBuf != null && bufInfo.size > 0 && (bufInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && muxerStarted) {
+                            outBuf.position(bufInfo.offset)
+                            outBuf.limit(bufInfo.offset + bufInfo.size)
+                            muxer.writeSampleData(trackIndex, outBuf, bufInfo)
+                        }
+                        codec.releaseOutputBuffer(outIdx, false)
+                        if ((bufInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                            outputDone = true
+                        }
+                    }
+                }
+            }
+            codec.stop()
+            codec.release()
+            if (muxerStarted) muxer.stop()
+            muxer.release()
+        }
+        if (outFile.exists() && outFile.length() > 128L) outFile.absolutePath else null
+    }.getOrNull()
 
     private fun resolveMixDir(context: Context): File =
         runCatching {
@@ -86,26 +296,6 @@ class DjMixTapeRecorder {
             "PikaDJ Mixes"
         ).apply { mkdirs() }
 
-    internal fun onPcmChunk(source: Any, pcm: ByteArray, rate: Int, channels: Int) {
-        if (!_isRecording.value || activeProcessor !== source) return
-        synchronized(lock) {
-            if (!_isRecording.value || activeProcessor !== source) return
-            val outStream = stream ?: return
-            if (bytesWritten == 0L && rate > 0 && channels in 1..2) {
-                sampleRate = rate
-                channelCount = channels
-            }
-            runCatching {
-                outStream.write(pcm)
-                bytesWritten += pcm.size
-                val bytesPerSec = sampleRate.toLong() * channelCount * 2L
-                if (bytesPerSec > 0) {
-                    _recordedMs.value = (bytesWritten * 1000L) / bytesPerSec
-                }
-            }
-        }
-    }
-
     fun stopRecording(): String? = synchronized(lock) {
         if (!_isRecording.value) return@synchronized _lastSavedPath.value
         _isRecording.value = false
@@ -117,6 +307,9 @@ class DjMixTapeRecorder {
         }
         stream = null
         outputFile = null
+        secondaryQueue.clear()
+        samplerQueue.clear()
+        secondaryQueuedBytes = 0
 
         if (file != null && file.exists() && written > 0) {
             runCatching { writeWavHeader(file, written, sampleRate, channelCount) }
@@ -154,7 +347,7 @@ class DjMixTapeRecorder {
 
 /**
  * Per-player pass-through PCM16 audio processor that forwards samples to [recorder]
- * when its [sourceTag] owns active capture.
+ * when its [sourceTag] owns active or secondary capture.
  */
 @UnstableApi
 class DjMixRecorderAudioProcessor(
@@ -180,7 +373,8 @@ class DjMixRecorderAudioProcessor(
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
-        val shouldCapture = recorder.isRecording.value && recorder.activeProcessor === this
+        val shouldCapture = recorder.isRecording.value &&
+            (recorder.activeProcessor === this || recorder.secondaryProcessor === this)
         val duplicate = if (shouldCapture) inputBuffer.duplicate() else null
 
         val out = replaceOutputBuffer(remaining)

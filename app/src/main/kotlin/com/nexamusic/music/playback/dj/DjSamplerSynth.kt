@@ -25,13 +25,17 @@ enum class DjSamplePad(val label: String) {
 /**
  * Zero-asset synthesized PCM16 DJ performance sampler using low-latency [AudioTrack].
  */
-class DjSamplerSynth(private val scope: CoroutineScope) {
+class DjSamplerSynth(
+    private val scope: CoroutineScope,
+    private val onSamplePcm: ((ShortArray) -> Unit)? = null,
+) {
     private val sampleRate = 44100
     private val cache = HashMap<DjSamplePad, ShortArray>()
 
     fun trigger(pad: DjSamplePad) {
         scope.launch(Dispatchers.IO) {
             val pcm = cache.getOrPut(pad) { synthesize(pad) }
+            onSamplePcm?.invoke(pcm)
             runCatching {
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(

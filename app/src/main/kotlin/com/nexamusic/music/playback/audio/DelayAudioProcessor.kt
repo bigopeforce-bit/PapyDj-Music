@@ -32,6 +32,16 @@ class DelayAudioProcessor(
     /** Fades the incoming signal into the delay line while leaving what is already ringing to decay. */
     @Volatile var dryLevel: Float = 1f
 
+    fun setDelayMs(ms: Long) {
+        val clamped = ms.coerceIn(20L, MAX_DELAY_MS)
+        if (delayMs != clamped) {
+            delayMs = clamped
+            if (sampleRate > 0) {
+                delayFrames = ((sampleRate * clamped) / 1000L).toInt().coerceIn(1, (ringFrames - 1).coerceAtLeast(1))
+            }
+        }
+    }
+
     private var sampleRate = 0
     private var channelCount = 0
     private var pendingFormat = AudioProcessor.AudioFormat.NOT_SET
