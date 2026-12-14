@@ -54,6 +54,14 @@
 ## Screenshots
 
 <div align="center">
+  <img src="screenshots/DjConsoleUI.jpg" width="30%" alt="PikaDJ Remix Console screen">
+  <img src="screenshots/DjNowPlayingUI.jpg" width="30%" alt="PikaDJ Now Playing screen with DJ Console">
+  <img src="screenshots/AiDjMixUI.jpg" width="30%" alt="PikaDJ AI DJ Mix screen">
+</div>
+
+<br>
+
+<div align="center">
   <img src="screenshots/HomeUI.png" width="30%" alt="PikaDJ Home screen">
   <img src="screenshots/AlbumUI.png" width="30%" alt="PikaDJ Album screen">
   <img src="screenshots/PlayingUI.png" width="30%" alt="PikaDJ Now Playing screen">
