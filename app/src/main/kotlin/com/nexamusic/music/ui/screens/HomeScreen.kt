@@ -594,6 +594,8 @@ fun HomeScreen(
                             onSelected = viewModel::toggleChip,
                             scrollState = filterScrollState,
                             sideInset = sideInset,
+                            onOpenDjConsole = { navController.navigate("dj_console") },
+                            onOpenAiDjSet = { navController.navigate("ai_dj_set") },
                             modifier = Modifier.animateItem(),
                         )
                     }

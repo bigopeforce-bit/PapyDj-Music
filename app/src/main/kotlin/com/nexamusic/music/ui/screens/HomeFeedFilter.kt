@@ -28,7 +28,10 @@ import com.nexamusic.music.ui.component.ChipsRow
 import com.nexamusic.music.ui.theme.rememberArtworkTint
 import com.music.innertube.pages.HomePage
 
-/** "All" followed by YouTube Music's own chips; null is the unfiltered Home. */
+private val DJ_CONSOLE_CHIP = HomePage.Chip(title = "DJ Console", endpoint = null, deselectEndPoint = null)
+private val AI_DJ_SET_CHIP = HomePage.Chip(title = "AI DJ Set", endpoint = null, deselectEndPoint = null)
+
+/** "All" followed by DJ Remix shortcuts and YouTube Music's own chips; null is the unfiltered Home. */
 @Composable
 internal fun HomeFeedFilterRow(
     moodChips: List<HomePage.Chip>,
@@ -37,12 +40,25 @@ internal fun HomeFeedFilterRow(
     scrollState: ScrollState,
     modifier: Modifier = Modifier,
     sideInset: androidx.compose.ui.unit.Dp = 0.dp,
+    onOpenDjConsole: (() -> Unit)? = null,
+    onOpenAiDjSet: (() -> Unit)? = null,
 ) {
+    val djChips = buildList {
+        if (onOpenDjConsole != null) add(DJ_CONSOLE_CHIP to "DJ Console")
+        if (onOpenAiDjSet != null) add(AI_DJ_SET_CHIP to "AI DJ Set")
+    }
     ChipsRow(
         chips = listOf<Pair<HomePage.Chip?, String>>(null to stringResource(R.string.filter_all)) +
+            djChips +
             moodChips.map { it to it.title },
         currentValue = selectedChip,
-        onValueUpdate = onSelected,
+        onValueUpdate = { picked ->
+            when (picked) {
+                DJ_CONSOLE_CHIP -> onOpenDjConsole?.invoke()
+                AI_DJ_SET_CHIP -> onOpenAiDjSet?.invoke()
+                else -> onSelected(picked)
+            }
+        },
         modifier = modifier,
         scrollState = scrollState,
         sideInset = sideInset,

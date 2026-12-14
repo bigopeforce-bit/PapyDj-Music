@@ -859,6 +859,34 @@ private fun PlayerV2Content(
                 val partyViewModel: com.nexamusic.music.viewmodels.JamViewModel = androidx.hilt.navigation.compose.hiltViewModel()
                 val party by partyViewModel.session.collectAsStateWithLifecycle()
                 party?.let { PartyChip(it.code, it.members.size, adaptivePrimary) { state.collapseSoft(); navController.navigate("listen_together/party") } }
+                if (playerState == PlayerInternalState.COVER) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(adaptivePrimary.copy(alpha = 0.14f))
+                            .clickable {
+                                state.collapseSoft()
+                                navController.navigate("dj_console")
+                            }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        SymbolIcon(
+                            symbol = sf("slider.horizontal.3"),
+                            contentDescription = "DJ Console",
+                            size = 13.dp,
+                            tint = adaptivePrimary,
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "DJ Console",
+                            color = adaptivePrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
                 if (showVideoSwitch) {
                     SongVideoModeControl(watchVideo, adaptivePrimary) { selected ->
                         if (selected && watchVideo && videoLookup is com.nexamusic.music.playback.VideoStreamLookup.Unavailable) {
