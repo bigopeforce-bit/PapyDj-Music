@@ -31,8 +31,6 @@ jobs:
 
       - name: Set Up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-disabled: true
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -74,10 +72,13 @@ jobs:
         run: |
           VERSION_NAME="${{ steps.version.outputs.version_name }}"
           VERSION_CODE="${{ steps.version.outputs.version_code }}"
-          ./gradlew assembleUniversalGmsRelease \
-            -PreleaseVersionName="$VERSION_NAME" \
-            -PreleaseVersionCode="$VERSION_CODE" \
+          GRADLE_ARGS=(
+            assembleUniversalGmsRelease
+            "-PreleaseVersionName=$VERSION_NAME"
+            "-PreleaseVersionCode=$VERSION_CODE"
             --no-configuration-cache --console=plain --warning-mode summary -x lint
+          )
+          ./gradlew "${GRADLE_ARGS[@]}" || ./gradlew "${GRADLE_ARGS[@]}"
           cp app/build/outputs/apk/universalGms/release/*.apk "pikadj-${VERSION_NAME}.apk"
 
       - name: Upload APK Artifact
