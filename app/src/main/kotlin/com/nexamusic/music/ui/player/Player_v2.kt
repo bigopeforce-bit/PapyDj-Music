@@ -861,13 +861,13 @@ private fun PlayerV2Content(
                 val party by partyViewModel.session.collectAsStateWithLifecycle()
                 party?.let { PartyChip(it.code, it.members.size, adaptivePrimary) { state.collapseSoft(); navController.navigate("listen_together/party") } }
                 val remixConsoleEnabled by rememberPreference(com.nexamusic.music.constants.RemixConsoleEnabledKey, true)
-                if (playerState == PlayerInternalState.COVER && remixConsoleEnabled) {
+                if (playerState == PlayerInternalState.COVER) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .padding(top = 6.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(adaptivePrimary.copy(alpha = 0.14f))
+                            .background(adaptivePrimary.copy(alpha = if (remixConsoleEnabled) 0.14f else 0.08f))
                             .clickable {
                                 state.collapseSoft()
                                 navController.navigate("dj_console")
@@ -878,12 +878,12 @@ private fun PlayerV2Content(
                             symbol = sf("slider.horizontal.3"),
                             contentDescription = "DJ Console",
                             size = 13.dp,
-                            tint = adaptivePrimary,
+                            tint = if (remixConsoleEnabled) adaptivePrimary else adaptiveSecondary,
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = "DJ Console",
-                            color = adaptivePrimary,
+                            text = if (remixConsoleEnabled) "DJ Console" else "DJ Console · Off",
+                            color = if (remixConsoleEnabled) adaptivePrimary else adaptiveSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                         )

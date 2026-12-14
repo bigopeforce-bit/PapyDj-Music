@@ -42,9 +42,12 @@ internal fun HomeFeedFilterRow(
     sideInset: androidx.compose.ui.unit.Dp = 0.dp,
     onOpenDjConsole: (() -> Unit)? = null,
     onOpenAiDjSet: (() -> Unit)? = null,
+    remixModeEnabled: Boolean = true,
 ) {
     val djChips = buildList {
-        if (onOpenDjConsole != null) add(DJ_CONSOLE_CHIP to "DJ Console")
+        if (onOpenDjConsole != null) {
+            add(DJ_CONSOLE_CHIP to if (remixModeEnabled) "DJ Console" else "DJ Console · Off")
+        }
         if (onOpenAiDjSet != null) add(AI_DJ_SET_CHIP to "AI DJ Set")
     }
     ChipsRow(

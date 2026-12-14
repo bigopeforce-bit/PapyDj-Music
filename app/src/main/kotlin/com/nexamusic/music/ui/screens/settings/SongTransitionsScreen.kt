@@ -83,7 +83,7 @@ fun SongTransitionsScreen(navController: NavController) {
     val (delay, onDelayChange) = rememberEnumPreference(DjDelayTypeKey, DelayType.AUTO)
     var showReverbDialog by rememberSaveable { mutableStateOf(false) }
     var showDelayDialog by rememberSaveable { mutableStateOf(false) }
-    val transitionsAvailable = enabled && !bitPerfect
+    val transitionsAvailable = remixConsoleEnabled && enabled && !bitPerfect
     val context = androidx.compose.ui.platform.LocalContext.current
     val database = com.nexamusic.music.LocalDatabase.current.get()
     val analysis by LibraryAnalysis.progress.collectAsStateWithLifecycle()
@@ -185,16 +185,27 @@ fun SongTransitionsScreen(navController: NavController) {
                     items = listOf(
                         IosSettingsItem(
                             icon = painterResource(R.drawable.equalizer),
-                            title = { Text("DJ Remix Console") },
-                            description = { Text("Show Dual-Deck Remix Console on Home, Now Playing & Player Menu") },
+                            title = { Text("DJ Remix Mode") },
+                            description = {
+                                Text(
+                                    if (remixConsoleEnabled) {
+                                        "ON: Hook-first remix playback & auto beat-mixing active"
+                                    } else {
+                                        "OFF: Normal full-song playback (Home & Player options stay visible)"
+                                    }
+                                )
+                            },
                             trailingContent = { Switch(checked = remixConsoleEnabled, onCheckedChange = onRemixConsoleEnabledChange) },
                             onClick = { onRemixConsoleEnabledChange(!remixConsoleEnabled) },
                         ),
                         IosSettingsItem(
                             icon = painterResource(R.drawable.ic_queue_crossfade),
                             title = { Text(stringResource(R.string.song_transitions)) },
-                            trailingContent = { Switch(checked = enabled, onCheckedChange = onEnabledChange) },
-                            onClick = { onEnabledChange(!enabled) },
+                            enabled = remixConsoleEnabled && !bitPerfect,
+                            trailingContent = { Switch(checked = remixConsoleEnabled && enabled, onCheckedChange = onEnabledChange) },
+                            onClick = if (remixConsoleEnabled && !bitPerfect) {
+                                { onEnabledChange(!enabled) }
+                            } else null,
                         ),
                     ),
                 )

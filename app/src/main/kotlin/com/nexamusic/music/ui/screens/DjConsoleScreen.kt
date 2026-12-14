@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.nexamusic.music.LocalPlayerConnection
+import com.nexamusic.music.constants.HookFirstTrimEnabledKey
 import com.nexamusic.music.constants.RemixConsoleEnabledKey
 import com.nexamusic.music.playback.dj.CrossfaderCurve
 import com.nexamusic.music.playback.dj.DeckId
@@ -88,6 +89,7 @@ fun DjConsoleScreen(
     val controller = remember(playerConnection) { playerConnection.djRemixController }
     val state by controller.state.collectAsStateWithLifecycle()
     val (remixConsoleEnabled, onRemixConsoleEnabledChange) = rememberPreference(RemixConsoleEnabledKey, true)
+    val (hookTrimPref, onHookTrimPrefChange) = rememberPreference(HookFirstTrimEnabledKey, true)
     var mixerDeck by remember { mutableStateOf(DeckId.A) }
     var showQueueLoader by remember { mutableStateOf(false) }
 
@@ -117,13 +119,17 @@ fun DjConsoleScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "DJ Remix Console",
+                            text = "DJ Remix Mode",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = IosTheme.colors.label,
                         )
                         Text(
-                            text = if (remixConsoleEnabled) "Enabled across Home, Now Playing & Player Menu" else "Hidden from Home & Now Playing",
+                            text = if (remixConsoleEnabled) {
+                                "ON: Hook-first playback & auto beat-mixing active"
+                            } else {
+                                "OFF: Normal full-song playback (shortcuts stay accessible)"
+                            },
                             fontSize = 11.sp,
                             color = IosTheme.colors.secondaryLabel,
                         )
@@ -132,7 +138,6 @@ fun DjConsoleScreen(
                         checked = remixConsoleEnabled,
                         onCheckedChange = { enabled ->
                             onRemixConsoleEnabledChange(enabled)
-                            if (!enabled) navController.navigateUp()
                         },
                     )
                 }
@@ -231,10 +236,14 @@ fun DjConsoleScreen(
                 }
 
                 SnapPill(
-                    label = if (state.hookTrimEnabled) "HOOK ON" else "HOOK OFF",
-                    active = state.hookTrimEnabled,
+                    label = if (state.hookTrimEnabled && remixConsoleEnabled) "HOOK ON" else "HOOK OFF",
+                    active = state.hookTrimEnabled && remixConsoleEnabled,
                     tint = IosTheme.colors.systemOrange,
-                ) { controller.toggleHookTrim() }
+                ) {
+                    val nextHook = !(hookTrimPref && state.hookTrimEnabled)
+                    onHookTrimPrefChange(nextHook)
+                    controller.setHookTrim(nextHook)
+                }
 
                 SnapPill(
                     label = "QUANTIZE",

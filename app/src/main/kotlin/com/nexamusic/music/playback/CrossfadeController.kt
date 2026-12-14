@@ -256,6 +256,14 @@ class CrossfadeController(
     }
 
     private fun considerAutoTransition() {
+        if (!AppSettings.remixConsoleEnabled.value) {
+            AppSettings.smartTransitionWindow.value = null
+            AppSettings.hookPlayWindow.value = null
+            AppSettings.nextDropCountdownSec.value = null
+            lockedHookStartMs = -1L
+            hookSettled = false
+            return
+        }
         if (AppSettings.djConsoleOpen.value) return
         val player = active()
         if (!player.isPlaying) return
@@ -710,7 +718,7 @@ class CrossfadeController(
         djEngine?.driveTransitionEffects(outgoingPlayer, incomingPlayer, fadeProgress)
         recoverTempo(incomingPlayer, fadeProgress)
 
-        val settingSwitchedOff = if (smartFadeActive) {
+        val settingSwitchedOff = !AppSettings.remixConsoleEnabled.value || if (smartFadeActive) {
             !AppSettings.smartFadeEnabled.value
         } else {
             configuredFadeMs() <= 0L
@@ -816,7 +824,8 @@ class CrossfadeController(
     }
 
     private fun stillWorthFading(): Boolean {
-        val stillOn = if (smartFadeActive) AppSettings.smartFadeEnabled.value else configuredFadeMs() > 0L
+        val stillOn = AppSettings.remixConsoleEnabled.value &&
+            if (smartFadeActive) AppSettings.smartFadeEnabled.value else configuredFadeMs() > 0L
         return stillOn && (outgoing ?: active()).hasNextMediaItem()
     }
 

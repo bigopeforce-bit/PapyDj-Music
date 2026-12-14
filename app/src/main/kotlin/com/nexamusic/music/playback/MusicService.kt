@@ -1110,7 +1110,8 @@ class MusicService :
 
     private fun observeTransitionPreferences() {
         dataStore.data.map { prefs ->
-            val enabled = (prefs[CrossfadeEnabledKey] ?: true) && !(prefs[BitPerfectKey] ?: false)
+            val djRemixActive = prefs[RemixConsoleEnabledKey] ?: true
+            val enabled = djRemixActive && (prefs[CrossfadeEnabledKey] ?: true) && !(prefs[BitPerfectKey] ?: false)
             val autoMix = enabled && (prefs[AutoDjMixingEnabledKey] ?: true)
             val seconds = (prefs[CrossfadeDurationKey] ?: DEFAULT_CROSSFADE_SECONDS)
                 .takeIf { it.isFinite() } ?: DEFAULT_CROSSFADE_SECONDS
@@ -1120,7 +1121,7 @@ class MusicService :
                 autoMix = autoMix,
                 creative = autoMix && (prefs[CreativeTransitionsEnabledKey] ?: true),
                 hookTrim = autoMix && (prefs[HookFirstTrimEnabledKey] ?: true),
-                remixConsole = prefs[RemixConsoleEnabledKey] ?: true,
+                remixConsole = djRemixActive,
                 hookWindowSec = (prefs[HookWindowSecondsKey] ?: 65).coerceIn(0, 120),
                 reverb = prefs[DjReverbTypeKey].toEnum(ReverbType.AUTO),
                 delay = prefs[DjDelayTypeKey].toEnum(DelayType.AUTO),

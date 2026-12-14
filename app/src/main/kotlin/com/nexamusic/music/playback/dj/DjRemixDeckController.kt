@@ -183,7 +183,11 @@ class DjRemixDeckController(
     }
 
     fun toggleHookTrim() {
-        AppSettings.hookTrimEnabled.value = !AppSettings.hookTrimEnabled.value
+        setHookTrim(!AppSettings.hookTrimEnabled.value)
+    }
+
+    fun setHookTrim(enabled: Boolean) {
+        AppSettings.hookTrimEnabled.value = enabled
         syncSnapshot()
     }
 

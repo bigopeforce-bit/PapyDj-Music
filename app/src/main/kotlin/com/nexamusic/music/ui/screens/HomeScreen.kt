@@ -595,8 +595,9 @@ fun HomeScreen(
                             onSelected = viewModel::toggleChip,
                             scrollState = filterScrollState,
                             sideInset = sideInset,
-                            onOpenDjConsole = if (remixConsoleEnabled) { { navController.navigate("dj_console") } } else null,
-                            onOpenAiDjSet = if (remixConsoleEnabled) { { navController.navigate("ai_dj_set") } } else null,
+                            onOpenDjConsole = { navController.navigate("dj_console") },
+                            onOpenAiDjSet = { navController.navigate("ai_dj_set") },
+                            remixModeEnabled = remixConsoleEnabled,
                             modifier = Modifier.animateItem(),
                         )
                     }
