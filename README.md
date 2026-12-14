@@ -3,8 +3,11 @@
   <h1>PikaDJ</h1>
   <p><strong>AI Auto-DJ Party Mixer &amp; Music Player — 100% PikaMusic Liquid Glass Design + InnerTube Backend + NAUX Party Mixing.</strong></p>
   <p>
-    <a href="https://github.com/sauravverse1-ship-it/PikaDJ/releases">
+    <a href="https://github.com/sauravverse1-ship-it/PikaDJ/releases/latest">
       <img src="https://img.shields.io/github/v/release/sauravverse1-ship-it/PikaDJ?display_name=tag&style=for-the-badge&color=FA2D48&logo=android&logoColor=white" alt="Latest PikaDJ Release">
+    </a>
+    <a href="https://github.com/sauravverse1-ship-it/PikaDJ/releases">
+      <img src="https://img.shields.io/github/downloads/sauravverse1-ship-it/PikaDJ/total?label=Downloads&style=for-the-badge&logo=github&logoColor=white" alt="Total PikaDJ Downloads">
     </a>
     <a href="https://github.com/sauravverse1-ship-it/PikaDJ/actions">
       <img src="https://img.shields.io/github/actions/workflow/status/sauravverse1-ship-it/PikaDJ/build.yml?style=for-the-badge&label=APK%20Build&logo=githubactions&logoColor=white" alt="Build Status">
@@ -19,19 +22,32 @@
 
 ---
 
-## Features
+## Full Features Review
 
-### Auto-DJ & Mixing Engine (Enabled by Default)
-- **Beat-Matched Crossfade & AutoMix**: `DjEngine`, `BeatTracker`, `KeyDetector` (Camelot harmonic wheel), and `EnergyProfile` match tempo and keys across tracks automatically.
-- **Creative Transition DSP**: Reverb Bloom, Delay Blend, Echo Freeze, Tape Stop, bass-swap EQ, and sweep filters built natively into ExoPlayer/Media3 audio processors.
-- **NAUX Party Vibe Generator**: One-tap party presets inside **AI DJ Mix** (`Bollywood Party Bangers`, `Punjabi Club Hits`, `Desi Hip-Hop`, `EDM Festival Drops`, `Late Night Romantic`, `Bollywood Retro`, `Sufi Chill`) ordered by `DjSetOrderer`.
-- **Hook-Aware Cueing**: `TransitionPlanner` cues incoming tracks past quiet intros straight toward energetic hooks.
+### 1. Autonomous Auto-DJ & Beat-Matched Mixing (`CrossfadeController`, `DjEngine`, `TransitionPlanner`)
+- **Dual-Player Beatmatch & Harmonic Alignment:** `TrackAnalyzer`, `BeatTracker`, `KeyDetector`, and `EnergyProfile` analyze BPM, beat grids, phrase boundaries, and Camelot musical keys so `TransitionPlanner` picks the strongest transition tier (`BEATMATCHED`, `DJ_ASSISTED`, `PLAIN_CROSSFADE`).
+- **Beat & Phrase Crossfading:** Continuous auto-mixing across queued streams with smooth tempo stretch/recovery, bass-swap EQ handoffs, vocal-clash separation filtering, and filter sweeps.
+- **Instant Toggle Control (`DJ Remix Mode`):** Turning DJ Remix Mode off cleanly disables crossfade, Auto-DJ mixing, and hook jumping for normal full-song playback while keeping console shortcuts visible and accessible across Home, Now Playing, and the Player Menu.
 
-### PikaMusic Liquid Glass UI & Playback
-- **Full PikaMusic Design System**: Frosted refractive Liquid Glass surfaces (`hig/`), Cupertino controls, adaptive `AppleColors` album-art backgrounds, and **Home**, **Album/Playlist**, and **Now Playing** screens.
-- **InnerTube Streaming + Chunked CDN Proxy**: Multi-client fallback (`ANDROID_VR`, `VISIONOS`, `IOS`, `WEB_REMIX`) with `ChunkedDataSource` bounded-range streaming.
-- **Lyrics, Artwork & Integrations**: Word-timed lyrics, animated canvas artwork, Spotify import, SMB/WebDAV shares, Discord RPC, Last.fm, and Listen Together rooms.
-- **Companion Web Studio (`web/`)**: Express + React Web Audio DJ Studio included in `web/`.
+### 2. Hook-First DJ Playback & Seekbar Visualization (`HookWindowPlanner`, `PlayerSlider`)
+- **Smart Hook / Chorus Entry:** Jumps past slow intros into each song's chorus, drop, or energy step-up (`sectionEntryCandidate`, sustained energy peaks, `mixInCandidates`, or structured track fallback), with proactive queue pre-warming for seamless multi-song playlists.
+- **Configurable Hook Playback Time:** Pick **`45s`**, **`65s` (Default)**, **`85s`**, **`105s`**, or **`Full Song`** directly inside the **DJ Remix Console** or **Settings -> Song Transitions**.
+- **Seekbar Highlight & Live Timer:** Every seekbar style (`Default`, `Wavy`, `Slim`, `Waveform`, and `Player_v2`) highlights the exact active `[start .. end]` hook segment with boundary markers and displays a live `HOOK mm:ss–mm:ss · Duration (-Remaining)` badge.
+
+### 3. Pro Dual-Deck DJ Console (`DjConsoleScreen`, `DjRemixDeckController`, `DjSamplerSynth`)
+- **Dual Independent Decks (Deck A & Deck B):** Load any track from the queue to Deck A or Deck B with live waveform/phase alignment bars, vinyl jog wheel scrubbing, pitch/tempo sliders, Split Cue panning, and `LOOP` / beat `ROLL` controls.
+- **Channel DSP, Stems & 3-Band EQ Kills:** Real-time stem separation (`Demucs` / fast vocal suppression mode via `VocalSuppressionAudioProcessor`), 3-band EQ kills, low/high-pass filters (`DjFilterAudioProcessor`), and crossfader curves (`SMOOTH`, `EQ PWR`, `CUT`).
+- **Live Performance FX & 8-Pad Sampler:** Beat-synced **Reverb Bloom**, **Delay Blend**, **Echo Freeze**, **Tape Stop**, **Flanger**, and **Bitcrush** (`DjAmbienceAudioProcessor`, `DelayAudioProcessor`, `DjModulationAudioProcessor`), plus an interactive **8-Pad DJ Sampler** (`DjSamplerSynth`).
+- **Stereo Mix Recorder (`DjMixRecorderAudioProcessor`, `DjMixTapeRecorder`):** Record live mixed sets to M4A, browse recorded mixes inside the console, and share or replay them.
+
+### 4. AI DJ Set Builder & Harmonic Sorting (`AiDjSetBuilder`, `DjSetOrderer`)
+- **One-Tap Party Set Presets & Prompt Builder:** Generate full harmonic playlists inside **AI DJ Set** (`AiDjSetBuilder`) and reorder queues by Camelot key & BPM (`AUTO-SORT`).
+
+### 5. Liquid Glass UI, Audio Engine & Connectivity
+- **PikaMusic Liquid Glass Interface:** Built with custom Cupertino primitives (`hig/`), adaptive `AppleColors` artwork chrome, `DEFAULT` / `WAVY` / `SLIM` / `WAVEFORM` seekbars, floating tab bar, Player V2, and DIY player theming.
+- **InnerTube Streaming + Offline Library:** Multi-client InnerTube resolver with `ChunkedDataSource` caching, offline downloads, Android Auto (`MusicService`), local storage scanner, parametric EQ (`CustomEqualizerAudioProcessor`), bit-perfect audio mode, spatial audio (`SpatialAudioProcessor`), and loudness watchdog.
+- **Lyrics, Canvas & Third-Party Integrations:** Synchronized & word-timed TTML/LRC lyrics (`lyrics/`), animated canvas artwork (`canvas/`), **Spotify** playlist import (`spotify/`), **Listen Together** party sync rooms (`listen-together-server/`), **SMB / WebDAV** network shares (`network-storage/`), **Discord Rich Presence**, **Last.fm / ListenBrainz** scrobbling, and song recognition (`integrations/`).
+- **Companion Web DJ Studio (`web/`):** Express + WebSocket + React/Vite Web Audio dual-deck DJ web studio in `web/`.
 
 ---
 
@@ -47,9 +63,11 @@
 
 ## Download PikaDJ APK
 
-**[View PikaDJ Releases & Download the Full Signed Android APK](https://github.com/sauravverse1-ship-it/PikaDJ/releases)**
+**[Download the Latest Signed PikaDJ Android APK](https://github.com/sauravverse1-ship-it/PikaDJ/releases/latest)** | **[View All Releases](https://github.com/sauravverse1-ship-it/PikaDJ/releases)**
 
-Supports Android 8.0 (API 26) and later (`com.pikadj.music`).
+Open the Releases page, choose the latest version (e.g., `v1.0.0.17`), and download `pikadj-<version>.apk` from **Assets**.
+
+The **Downloads** badge at the top tracks the total number of release-asset downloads across all PikaDJ GitHub releases. Supports Android 8.0 (API 26) and later (`com.pikadj.music`).
 
 ---
 
