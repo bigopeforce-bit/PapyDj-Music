@@ -58,7 +58,9 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.nexamusic.music.LocalPlayerConnection
 import com.nexamusic.music.constants.HookFirstTrimEnabledKey
+import com.nexamusic.music.constants.HookWindowSecondsKey
 import com.nexamusic.music.constants.RemixConsoleEnabledKey
+import com.nexamusic.music.data.settings.AppSettings
 import com.nexamusic.music.playback.dj.CrossfaderCurve
 import com.nexamusic.music.playback.dj.DeckId
 import com.nexamusic.music.playback.dj.DeckUiState
@@ -90,6 +92,7 @@ fun DjConsoleScreen(
     val state by controller.state.collectAsStateWithLifecycle()
     val (remixConsoleEnabled, onRemixConsoleEnabledChange) = rememberPreference(RemixConsoleEnabledKey, true)
     val (hookTrimPref, onHookTrimPrefChange) = rememberPreference(HookFirstTrimEnabledKey, true)
+    val (hookWindowSec, onHookWindowSecChange) = rememberPreference(HookWindowSecondsKey, 65)
     var mixerDeck by remember { mutableStateOf(DeckId.A) }
     var showQueueLoader by remember { mutableStateOf(false) }
 
@@ -140,6 +143,70 @@ fun DjConsoleScreen(
                             onRemixConsoleEnabledChange(enabled)
                         },
                     )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Hook Playback Time",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = IosTheme.colors.label,
+                        )
+                        Text(
+                            text = if (hookWindowSec <= 0) "Full Song" else "${hookWindowSec}s",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = IosTheme.colors.systemOrange,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(
+                            45 to "45s",
+                            65 to "65s",
+                            85 to "85s",
+                            105 to "105s",
+                            0 to "Full",
+                        ).forEach { (sec, label) ->
+                            val selected = hookWindowSec == sec
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(ContinuousRoundedRectangle(10.dp))
+                                    .background(
+                                        if (selected) {
+                                            IosTheme.colors.systemOrange.copy(alpha = 0.24f)
+                                        } else {
+                                            IosTheme.colors.secondarySystemFill
+                                        },
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (selected) IosTheme.colors.systemOrange else Color.Transparent,
+                                        ContinuousRoundedRectangle(10.dp),
+                                    )
+                                    .clickable {
+                                        onHookWindowSecChange(sec)
+                                        AppSettings.hookWindowSeconds.intValue = sec
+                                    }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) IosTheme.colors.systemOrange else IosTheme.colors.label,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
