@@ -66,7 +66,7 @@ export const PlaylistView: React.FC<PlaylistViewProps> = ({
       : `${mins}:${secs.toString().padStart(2, "0")}`;
 
   return (
-    <div className="pb-40 max-w-2xl mx-auto min-h-screen">
+    <div className="pb-40 max-w-2xl mx-auto min-h-screen animate-apple-page">
       {/* PikaMusic AlbumUI.png Full-Bleed 2x2 Hero Collage */}
       <div className="relative h-[400px] sm:h-[430px] overflow-hidden">
         {playlist.songs.length >= 4 ? (

@@ -29,6 +29,7 @@ import { HomeView } from "./components/HomeView";
 import { PlaylistView } from "./components/PlaylistView";
 import { NowPlayingView } from "./components/NowPlayingView";
 import { PartyRoomView } from "./components/PartyRoomView";
+import { SettingsView } from "./components/SettingsView";
 import { MiniPlayerDock, type NavTab } from "./components/MiniPlayerDock";
 
 const DEFAULT_THEME: AdaptiveThemeColors = {
@@ -50,6 +51,7 @@ function readStorage<T>(key: string, fallback: T): T {
 export default function App() {
   const [engineState, setEngineState] = useState(() => djEngine.getState());
   const [activeTab, setActiveTab] = useState<NavTab>("home");
+  const [playerInitialMode, setPlayerInitialMode] = useState<"song" | "decks">("song");
   const [chips, setChips] = useState<HomeChip[]>([]);
   const [activeChip, setActiveChip] = useState("All");
   const [sections, setSections] = useState<HomeSection[]>([]);
@@ -387,6 +389,20 @@ export default function App() {
   const handleLoadToDeck = (deck: DeckId, track: TrackItem) => {
     djEngine.loadTrackToDeck(deck, track, { autoplay: false, seekToHook: true });
     setOpenPlaylist(null);
+    setPlayerInitialMode("decks");
+    setActiveTab("dj");
+  };
+
+  const handleOpenDjConsole = () => {
+    const songs = sections.flatMap((s) => s.items).filter((i) => i.kind === "song");
+    if (!engineState.deckA.track && songs.length > 0) {
+      djEngine.loadTrackToDeck("A", songs[0], { autoplay: false, seekToHook: false });
+      if (songs.length > 1) {
+        djEngine.loadTrackToDeck("B", songs[1], { autoplay: false, seekToHook: true });
+      }
+    }
+    setOpenPlaylist(null);
+    setPlayerInitialMode("decks");
     setActiveTab("dj");
   };
 
@@ -450,8 +466,38 @@ export default function App() {
             setGlassBlur(bl);
           }}
           onToggleStar={toggleStar}
-          onCollapse={() => setActiveTab("home")}
+          onCollapse={() => {
+            setPlayerInitialMode("song");
+            setActiveTab("home");
+          }}
           onOpenPartyRoom={() => setActiveTab("party")}
+          initialMode={playerInitialMode}
+          onOpenFullSettings={() => setActiveTab("settings")}
+        />
+      ) : activeTab === "settings" ? (
+        <SettingsView
+          settings={engineState.settings}
+          eqGains={engineState.eqGains}
+          masterVolume={engineState.masterVolume}
+          sleepRemainingSec={engineState.sleepRemainingSec}
+          glassOpacity={glassOpacity}
+          glassBlur={glassBlur}
+          onChangeGlass={(op, bl) => {
+            setGlassOpacity(op);
+            setGlassBlur(bl);
+          }}
+          onBack={() => setActiveTab("home")}
+          onOpenDjConsole={handleOpenDjConsole}
+          onOpenAiDjSet={() => setActiveTab("radio")}
+          onClearLocalCache={() => {
+            setStarred([]);
+            setHistory([]);
+            try {
+              localStorage.clear();
+            } catch {
+              // ignore
+            }
+          }}
         />
       ) : activeTab === "home" ? (
         <HomeView
@@ -464,6 +510,8 @@ export default function App() {
           onOpenPlaylist={handleOpenPlaylist}
           onLaunchNauxParty={handleLaunchNauxParty}
           onOpenPartyRoom={() => setActiveTab("party")}
+          onOpenSettings={() => setActiveTab("settings")}
+          onOpenDjConsole={handleOpenDjConsole}
           roomCode={room?.code || null}
         />
       ) : activeTab === "radio" ? (

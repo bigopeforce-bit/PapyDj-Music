@@ -12,7 +12,7 @@ import {
 import type { DeckSnapshot } from "../types";
 import { djEngine } from "../audio/djAudioEngine";
 
-export type NavTab = "home" | "radio" | "library" | "explore" | "search" | "dj" | "party";
+export type NavTab = "home" | "radio" | "library" | "explore" | "search" | "dj" | "party" | "settings";
 
 interface MiniPlayerDockProps {
   activeTab: NavTab;

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Zap,
   SlidersHorizontal,
+  Settings,
 } from "lucide-react";
 import type { HomeChip, HomeSection, TrackItem } from "../types";
 
@@ -23,6 +24,8 @@ interface HomeViewProps {
     hookFirst: boolean;
   }) => void;
   onOpenPartyRoom: () => void;
+  onOpenSettings: () => void;
+  onOpenDjConsole: () => void;
   roomCode: string | null;
 }
 
@@ -48,6 +51,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenPlaylist,
   onLaunchNauxParty,
   onOpenPartyRoom,
+  onOpenSettings,
+  onOpenDjConsole,
   roomCode,
 }) => {
   const [showBuilder, setShowBuilder] = useState(false);
@@ -70,8 +75,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const restSections = sections.slice(2);
 
   return (
-    <div className="pb-40 px-4 sm:px-6 max-w-5xl mx-auto">
-      {/* PikaMusic HomeUI Header: Bold Home + Avatar / Room Pill */}
+    <div className="pb-40 px-4 sm:px-6 max-w-5xl mx-auto animate-apple-page">
+      {/* PikaMusic HomeUI Header: Bold Home + AI Mix + Settings + Avatar */}
       <div className="flex items-center justify-between pt-5 pb-2.5">
         <h1 className="text-[34px] font-extrabold tracking-tight text-white leading-none">
           Home
@@ -80,7 +85,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowBuilder(!showBuilder)}
-            className={`liquid-pill px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 ${
+            className={`ios-press liquid-pill px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 ${
               showBuilder ? "liquid-pill-active text-white" : "text-white/90"
             }`}
           >
@@ -89,8 +94,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </button>
 
           <button
+            onClick={onOpenSettings}
+            className="ios-press w-9 h-9 rounded-full liquid-glass flex items-center justify-center text-white/90 hover:text-white"
+            aria-label="Settings"
+            title="PikaDJ Settings"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+
+          <button
             onClick={onOpenPartyRoom}
-            className="w-9 h-9 rounded-full liquid-glass overflow-hidden flex items-center justify-center border border-white/20 relative"
+            className="ios-press w-9 h-9 rounded-full liquid-glass overflow-hidden flex items-center justify-center border border-white/20 relative"
             title={roomCode ? `Party Room ${roomCode}` : "Open Party Room"}
           >
             <img src="/pikadj-icon.png" alt="PikaDJ" className="w-full h-full object-cover" />
@@ -101,17 +115,24 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {/* PikaMusic Horizontal Frosted Filter Chips (HomeUI.png) */}
+      {/* PikaMusic Horizontal Frosted Filter Chips + 1-Tap DJ Remix Console */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-2">
         <button
           onClick={() => onSelectChip({ title: "All" })}
-          className={`shrink-0 px-4 py-1.5 rounded-full text-[13px] font-semibold transition ${
+          className={`ios-press shrink-0 px-4 py-1.5 rounded-full text-[13px] font-semibold transition ${
             activeChip === "All"
               ? "liquid-pill-active text-white"
               : "liquid-pill text-white/85"
           }`}
         >
           All
+        </button>
+        <button
+          onClick={onOpenDjConsole}
+          className="ios-press shrink-0 px-3.5 py-1.5 rounded-full text-[13px] font-bold bg-gradient-to-r from-[#FA2D48]/90 to-sky-500/80 text-white border border-white/25 shadow flex items-center gap-1.5"
+        >
+          <Disc3 className="w-3.5 h-3.5" />
+          <span>DJ Console</span>
         </button>
         {chips.map((chip) => (
           <button

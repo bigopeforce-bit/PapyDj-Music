@@ -57,6 +57,8 @@ interface NowPlayingViewProps {
   onToggleStar: (track: TrackItem) => void;
   onCollapse: () => void;
   onOpenPartyRoom: () => void;
+  initialMode?: TopMode;
+  onOpenFullSettings?: () => void;
 }
 
 type TopMode = "song" | "video" | "decks" | "tv";
@@ -111,8 +113,13 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
   onToggleStar,
   onCollapse,
   onOpenPartyRoom,
+  initialMode = "song",
+  onOpenFullSettings,
 }) => {
-  const [topMode, setTopMode] = useState<TopMode>("song");
+  const [topMode, setTopMode] = useState<TopMode>(initialMode);
+  useEffect(() => {
+    setTopMode(initialMode);
+  }, [initialMode]);
   const [showLyrics, setShowLyrics] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -180,9 +187,9 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
     return () => cancelAnimationFrame(raf);
   }, [topMode, current.isPlaying]);
 
-  if (!track) {
+  if (!track && topMode !== "decks") {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
+      <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center animate-apple-sheet">
         <button
           onClick={onCollapse}
           className="fixed top-4 left-4 w-10 h-10 rounded-full liquid-glass flex items-center justify-center"
@@ -194,13 +201,19 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         </div>
         <h2 className="text-xl font-bold">Decks Standby</h2>
         <p className="text-sm text-white/60 max-w-sm mt-1.5">
-          Pick any song or launch an AI Party Mix to start Auto-DJ playback.
+          Pick any song or open the Dual Deck Remix Console to load and mix tracks.
         </p>
+        <button
+          onClick={() => setTopMode("decks")}
+          className="mt-4 liquid-pill-active px-5 py-2.5 rounded-full text-xs font-bold"
+        >
+          Open Dual Deck Mixer
+        </button>
       </div>
     );
   }
 
-  const dur = current.duration || track.durationSec || 200;
+  const dur = current.duration || track?.durationSec || 200;
   const progressPct = Math.min(100, Math.max(0, (current.currentTime / Math.max(1, dur)) * 100));
   const hookStartPct = current.analysis
     ? Math.min(95, (current.analysis.hookStartSec / Math.max(1, dur)) * 100)
@@ -214,7 +227,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
 
   return (
     <div
-      className="min-h-screen relative overflow-hidden pb-12"
+      className="min-h-screen relative overflow-hidden pb-12 animate-apple-sheet"
       style={{
         background: `linear-gradient(180deg, ${pageBg} 0%, #121212 64%, #09090b 100%)`,
       }}
@@ -223,7 +236,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
       <div className="relative z-20 pt-4 px-4 flex items-center justify-between max-w-2xl mx-auto">
         <button
           onClick={onCollapse}
-          className="w-9 h-9 rounded-full liquid-glass flex items-center justify-center"
+          className="ios-press w-9 h-9 rounded-full liquid-glass flex items-center justify-center"
           aria-label="Collapse"
         >
           <ChevronDown className="w-5 h-5" />
@@ -234,7 +247,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
             [
               { id: "song", label: "Song" },
               { id: "video", label: "Video" },
-              { id: "decks", label: "Dual Deck" },
+              { id: "decks", label: "DJ Decks" },
               { id: "tv", label: "TV" },
             ] as { id: TopMode; label: string }[]
           ).map((m) => (
@@ -251,16 +264,17 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         </div>
 
         <button
-          onClick={() => setShowSettings(true)}
-          className="w-9 h-9 rounded-full liquid-glass flex items-center justify-center"
+          onClick={() => (onOpenFullSettings ? onOpenFullSettings() : setShowSettings(true))}
+          className="ios-press w-9 h-9 rounded-full liquid-glass flex items-center justify-center"
           aria-label="Settings"
+          title="PikaDJ Settings"
         >
           <Settings className="w-4 h-4" />
         </button>
       </div>
 
       {/* MODE 1: PikaMusic PlayingUI.png */}
-      {topMode === "song" && (
+      {topMode === "song" && track && (
         <div className="max-w-md mx-auto">
           <div className="relative -mt-14 h-[46vh] sm:h-[420px] w-full overflow-hidden">
             <img
@@ -342,12 +356,21 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
 
               <div className="mt-2 flex items-center justify-between text-[11px] text-white/55">
                 <span>{formatTime(current.currentTime)}</span>
-                <button
-                  onClick={() => setShowQualityPopover(!showQualityPopover)}
-                  className="liquid-pill px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-white/85 flex items-center gap-1"
-                >
-                  {current.bitrateKbps ? `AAC · ${current.bitrateKbps} kbps` : "Auto-DJ"}
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => setShowQualityPopover(!showQualityPopover)}
+                    className="liquid-pill px-2.5 py-0.5 rounded-full text-[10px] font-semibold text-white/85 flex items-center gap-1"
+                  >
+                    {current.bitrateKbps ? `AAC · ${current.bitrateKbps} kbps` : "Auto-DJ"}
+                  </button>
+                  <button
+                    onClick={() => setTopMode("decks")}
+                    className="liquid-pill-active px-2.5 py-0.5 rounded-full text-[10px] font-bold text-white flex items-center gap-1"
+                  >
+                    <Disc3 className="w-3 h-3" />
+                    DJ Decks
+                  </button>
+                </div>
                 <span>-{formatTime(Math.max(0, dur - current.currentTime))}</span>
               </div>
 
@@ -525,7 +548,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
       )}
 
       {/* MODE 2: PikaMusic Video Mode */}
-      {topMode === "video" && (
+      {topMode === "video" && track && (
         <div className="mt-6 px-4 max-w-2xl mx-auto space-y-4">
           {track.localUrl ? (
             <div className="aspect-video rounded-3xl liquid-glass flex items-center justify-center text-sm text-white/60">
@@ -883,7 +906,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
       )}
 
       {/* MODE 4: Party TV Visualizer */}
-      {topMode === "tv" && (
+      {topMode === "tv" && track && (
         <div className="mt-6 px-6 max-w-3xl mx-auto text-center space-y-6">
           <div className="relative mx-auto w-56 h-56 sm:w-64 sm:h-64 rounded-[36px] overflow-hidden liquid-glass shadow-2xl">
             <div
