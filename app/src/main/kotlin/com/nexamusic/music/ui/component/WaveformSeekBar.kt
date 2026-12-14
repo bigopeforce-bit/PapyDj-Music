@@ -25,9 +25,12 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.media3.common.Player
+import com.nexamusic.music.data.settings.AppSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.floor
@@ -112,6 +115,7 @@ fun ScrollingWaveformSeekBar(
         if (n == 0 || size.width <= 0f || size.height <= 0f) return@Canvas
 
         val currentProgress = (dragOffset ?: progress()).coerceIn(0f, 1f)
+        val hookRange = AppSettings.hookPlayWindow.value?.fractionRange
         val midY = size.height / 2f
         val minH = size.height * 0.15f
 
@@ -123,6 +127,28 @@ fun ScrollingWaveformSeekBar(
         val centerBar = currentProgress * (n - 1)
         val firstBar = centerBar - visibleBars / 2f
         val startIndex = floor(firstBar).toInt()
+        val maxIdx = (n - 1).coerceAtLeast(1)
+
+        if (hookRange != null) {
+            val hookStartX = ((hookRange.start * maxIdx - firstBar) * slot + slot / 2f)
+            val hookEndX = ((hookRange.endInclusive * maxIdx - firstBar) * slot + slot / 2f)
+            val visibleFrom = hookStartX.coerceIn(0f, size.width)
+            val visibleTo = hookEndX.coerceIn(0f, size.width)
+            if (visibleTo > visibleFrom) {
+                drawRoundRect(
+                    color = playedColor.copy(alpha = 0.14f),
+                    topLeft = Offset(visibleFrom, midY - size.height * 0.48f),
+                    size = Size(visibleTo - visibleFrom, size.height * 0.96f),
+                    cornerRadius = CornerRadius(4f, 4f),
+                )
+            }
+            if (hookStartX in -slot..(size.width + slot)) {
+                drawLine(playedColor, Offset(hookStartX, 2f), Offset(hookStartX, size.height - 2f), 2f, StrokeCap.Round)
+            }
+            if (hookEndX in -slot..(size.width + slot)) {
+                drawLine(playedColor, Offset(hookEndX, 2f), Offset(hookEndX, size.height - 2f), 2f, StrokeCap.Round)
+            }
+        }
 
         for (i in startIndex..(startIndex + visibleBars + 1)) {
             if (i < 0 || i >= n) continue
@@ -130,8 +156,16 @@ fun ScrollingWaveformSeekBar(
             val x = (i - firstBar) * slot + slot / 2f
             if (x < -slot || x > size.width + slot) continue
 
-            val h = (heights[i] * size.height * 0.9f).coerceAtLeast(minH)
-            val color = if (i <= centerBar) playedColor else trackColor
+            val barFrac = i.toFloat() / maxIdx
+            val inHook = hookRange != null && barFrac in hookRange
+            val scale = if (inHook) 0.94f else if (hookRange != null) 0.78f else 0.9f
+            val h = (heights[i] * size.height * scale).coerceAtLeast(minH)
+            val color = when {
+                i <= centerBar -> playedColor
+                inHook -> lerpColor(trackColor, playedColor, 0.58f)
+                hookRange != null -> trackColor.copy(alpha = trackColor.alpha * 0.55f)
+                else -> trackColor
+            }
 
             drawRoundRect(
                 color = color,

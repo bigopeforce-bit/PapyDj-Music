@@ -16,13 +16,22 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import com.nexamusic.music.ui.utils.Motion
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -34,10 +43,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nexamusic.music.data.settings.AppSettings
+import com.nexamusic.music.ui.theme.AppTheme
+import com.nexamusic.music.utils.makeTimeString
+import kotlin.math.abs
 import androidx.compose.ui.graphics.lerp as lerpColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +103,11 @@ fun PlayerSliderTrack(
                 // recomposing the player chrome around it.
                 automixWindow = if (showAutomix) {
                     AppSettings.smartTransitionWindow.value?.fractionRange
+                } else {
+                    null
+                },
+                hookWindow = if (showAutomix) {
+                    AppSettings.hookPlayWindow.value?.fractionRange
                 } else {
                     null
                 },
@@ -169,6 +188,7 @@ private fun DrawScope.drawTrack(
     activeTickColor: Color,
     trackHeight: Dp = 2.dp,
     automixWindow: ClosedFloatingPointRange<Float>? = null,
+    hookWindow: ClosedFloatingPointRange<Float>? = null,
 ) {
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val tickSize = 2.0.dp.toPx()
@@ -198,13 +218,35 @@ private fun DrawScope.drawTrack(
                 (sliderEnd.x - sliderStart.x) * activeRangeStart,
         center.y
     )
+    // Highlight the full Hook-First playback window so listeners can see which part
+    // and how much of the track will play before the next mix transition.
+    hookWindow?.let { window ->
+        val from = lerp(sliderStart, sliderEnd, window.start.coerceIn(0f, 1f))
+        val to = lerp(sliderStart, sliderEnd, window.endInclusive.coerceIn(0f, 1f))
+        if (abs(to.x - from.x) > 0.5f) {
+            drawLine(
+                activeTrackColor.copy(alpha = 0.30f),
+                Offset(from.x, center.y),
+                Offset(to.x, center.y),
+                trackStrokeWidth * 1.65f,
+                StrokeCap.Round,
+            )
+            drawLine(
+                lerpColor(inactiveTrackColor, activeTrackColor, 0.72f),
+                Offset(from.x, center.y),
+                Offset(to.x, center.y),
+                trackStrokeWidth,
+                StrokeCap.Round,
+            )
+        }
+    }
     // Under the played fill, and halfway between the two track colours: once the playhead
     // reaches the window the mix is no longer upcoming, and the ordinary progress colour
     // taking it over is what says so.
     automixWindow?.let { window ->
         val from = lerp(sliderStart, sliderEnd, window.start.coerceIn(0f, 1f))
         val to = lerp(sliderStart, sliderEnd, window.endInclusive.coerceIn(0f, 1f))
-        if (to.x > from.x) {
+        if (abs(to.x - from.x) > 0.5f) {
             drawLine(
                 lerpColor(inactiveTrackColor, activeTrackColor, 0.55f),
                 Offset(from.x, center.y),
@@ -221,6 +263,30 @@ private fun DrawScope.drawTrack(
         trackStrokeWidth,
         StrokeCap.Round
     )
+    // Keep start/end boundary ticks visible over the played fill so the hook span
+    // remains clearly bracketed while playing inside it.
+    hookWindow?.let { window ->
+        val from = lerp(sliderStart, sliderEnd, window.start.coerceIn(0f, 1f))
+        val to = lerp(sliderStart, sliderEnd, window.endInclusive.coerceIn(0f, 1f))
+        if (abs(to.x - from.x) > 0.5f) {
+            val tickHalf = maxOf(trackStrokeWidth * 0.85f, 5.dp.toPx())
+            val tickWidth = 2.dp.toPx()
+            drawLine(
+                activeTrackColor,
+                Offset(from.x, center.y - tickHalf),
+                Offset(from.x, center.y + tickHalf),
+                tickWidth,
+                StrokeCap.Round,
+            )
+            drawLine(
+                activeTrackColor,
+                Offset(to.x, center.y - tickHalf),
+                Offset(to.x, center.y + tickHalf),
+                tickWidth,
+                StrokeCap.Round,
+            )
+        }
+    }
     for (tick in tickFractions) {
         val outsideFraction = tick > activeRangeEnd || tick < activeRangeStart
         drawCircle(
@@ -228,6 +294,101 @@ private fun DrawScope.drawTrack(
             center = Offset(lerp(sliderStart, sliderEnd, tick).x, center.y),
             radius = tickSize / 2f
         )
+    }
+}
+
+/**
+ * Highlights the active DJ Hook playback segment on sliders that do not use [PlayerSliderTrack]
+ * (such as the default Material 3 slider).
+ */
+@Composable
+fun HookWindowRailOverlay(
+    color: Color,
+    horizontalInset: Dp = 10.dp,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(18.dp),
+    ) {
+        val window = AppSettings.hookPlayWindow.value?.fractionRange ?: return@Canvas
+        val insetPx = horizontalInset.toPx()
+        val usable = (size.width - insetPx * 2f).coerceAtLeast(1f)
+        val isRtl = layoutDirection == LayoutDirection.Rtl
+        val startFrac = window.start.coerceIn(0f, 1f)
+        val endFrac = window.endInclusive.coerceIn(0f, 1f)
+        val fromX = if (isRtl) size.width - insetPx - usable * endFrac else insetPx + usable * startFrac
+        val toX = if (isRtl) size.width - insetPx - usable * startFrac else insetPx + usable * endFrac
+        if (toX <= fromX) return@Canvas
+
+        val midY = size.height / 2f
+        drawLine(
+            color = color.copy(alpha = 0.28f),
+            start = Offset(fromX, midY),
+            end = Offset(toX, midY),
+            strokeWidth = 9.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = color.copy(alpha = 0.65f),
+            start = Offset(fromX, midY),
+            end = Offset(toX, midY),
+            strokeWidth = 4.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        val tickHalf = 6.dp.toPx()
+        val tickStroke = 2.dp.toPx()
+        drawLine(color, Offset(fromX, midY - tickHalf), Offset(fromX, midY + tickHalf), tickStroke, StrokeCap.Round)
+        drawLine(color, Offset(toX, midY - tickHalf), Offset(toX, midY + tickHalf), tickStroke, StrokeCap.Round)
+    }
+}
+
+/**
+ * Compact pill rendered in the seek section showing the active remix window bounds,
+ * total playback duration, and live countdown until the next hook transition.
+ */
+@Composable
+fun HookPlaySummaryPill(
+    positionMs: Long,
+    accentColor: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val window = AppSettings.hookPlayWindow.value
+    val visible = window != null && window.fractionRange != null
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(Motion.appear()),
+        exit = fadeOut(Motion.appearExit()),
+        modifier = modifier,
+    ) {
+        window?.let { hook ->
+            val remSec = hook.remainingSecFrom(positionMs)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .background(textColor.copy(alpha = 0.08f), RoundedCornerShape(999.dp))
+                    .border(0.5.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .background(accentColor, CircleShape),
+                )
+                Text(
+                    text = "HOOK ${makeTimeString(hook.startMs)}–${makeTimeString(hook.endMs)} · ${hook.durationSec}s (-${remSec}s)",
+                    style = AppTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = textColor.copy(alpha = 0.9f),
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

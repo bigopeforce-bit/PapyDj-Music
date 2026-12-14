@@ -15,6 +15,7 @@ object PlaybackSettings {
     val djConsoleOpen = androidx.compose.runtime.mutableStateOf(false)
     val smartMixInProgress = androidx.compose.runtime.mutableStateOf(false)
     val smartTransitionWindow = androidx.compose.runtime.mutableStateOf<TransitionWindow?>(null)
+    val hookPlayWindow = androidx.compose.runtime.mutableStateOf<HookPlayWindow?>(null)
     val smartAnalysis = androidx.compose.runtime.mutableStateOf(SmartAnalysis())
 
     /** Cache budget for AudioCache in bytes. */

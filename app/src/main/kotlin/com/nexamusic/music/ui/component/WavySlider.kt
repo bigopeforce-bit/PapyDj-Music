@@ -38,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nexamusic.music.data.settings.AppSettings
 import com.nexamusic.music.ui.player.customize.PlayerIconSlot
 import com.nexamusic.music.ui.player.customize.rememberPlayerIcon
 
@@ -128,6 +129,26 @@ fun WavySlider(
         modifier = interactiveModifier,
         contentAlignment = Alignment.Center
     ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val hookRange = AppSettings.hookPlayWindow.value?.fractionRange ?: return@Canvas
+            val fromX = size.width * hookRange.start.coerceIn(0f, 1f)
+            val toX = size.width * hookRange.endInclusive.coerceIn(0f, 1f)
+            if (toX > fromX) {
+                val midY = size.height / 2f
+                val bandStroke = strokeWidthPx * 2.2f
+                drawLine(
+                    color = activeColor.copy(alpha = 0.28f),
+                    start = Offset(fromX, midY),
+                    end = Offset(toX, midY),
+                    strokeWidth = bandStroke,
+                    cap = StrokeCap.Round,
+                )
+                val markerHalf = bandStroke * 0.65f
+                val markerStroke = 2.dp.toPx()
+                drawLine(activeColor, Offset(fromX, midY - markerHalf), Offset(fromX, midY + markerHalf), markerStroke, StrokeCap.Round)
+                drawLine(activeColor, Offset(toX, midY - markerHalf), Offset(toX, midY + markerHalf), markerStroke, StrokeCap.Round)
+            }
+        }
         LinearWavyProgressIndicator(
             progress = { displayValue },
             modifier = Modifier.fillMaxWidth(),

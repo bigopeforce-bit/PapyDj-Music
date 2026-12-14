@@ -16,6 +16,7 @@ object AppSettings {
     val djConsoleOpen get() = PlaybackSettings.djConsoleOpen
     val smartMixInProgress get() = PlaybackSettings.smartMixInProgress
     val smartTransitionWindow get() = PlaybackSettings.smartTransitionWindow
+    val hookPlayWindow get() = PlaybackSettings.hookPlayWindow
     val smartAnalysis get() = PlaybackSettings.smartAnalysis
     val audioCacheLimitBytes get() = PlaybackSettings.audioCacheLimitBytes
 

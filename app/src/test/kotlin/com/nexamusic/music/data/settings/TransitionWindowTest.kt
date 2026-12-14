@@ -41,4 +41,15 @@ class TransitionWindowTest {
         assertEquals(0.95f, range.start, 0.0001f)
         assertEquals(1f, range.endInclusive, 0.0001f)
     }
+
+    @Test
+    fun `hook play window exposes highlighted fraction and duration`() {
+        val hook = HookPlayWindow(startMs = 60_000, endMs = 105_000, totalMs = 200_000)
+        val range = hook.fractionRange
+        requireNotNull(range)
+        assertEquals(0.30f, range.start, 0.0001f)
+        assertEquals(0.525f, range.endInclusive, 0.0001f)
+        assertEquals(45, hook.durationSec)
+        assertEquals(30, hook.remainingSecFrom(75_000))
+    }
 }

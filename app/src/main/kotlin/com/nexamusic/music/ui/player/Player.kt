@@ -239,6 +239,8 @@ import com.nexamusic.music.ui.component.BottomSheetState
 import com.nexamusic.music.ui.component.LocalBottomSheetPageState
 import com.nexamusic.music.ui.component.LocalMenuState
 import com.nexamusic.music.ui.component.Lyrics
+import com.nexamusic.music.ui.component.HookPlaySummaryPill
+import com.nexamusic.music.ui.component.HookWindowRailOverlay
 import com.nexamusic.music.ui.component.PlayerSliderTrack
 import com.nexamusic.music.ui.component.ResizableIconButton
 import com.nexamusic.music.ui.utils.resize
@@ -2277,42 +2279,66 @@ fun BottomSheetPlayer(
 
             // Keep progress polling recompositions inside the seek controls.
             val seekControls: @Composable () -> Unit = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                HookPlaySummaryPill(
+                    positionMs = sliderPosition ?: effectivePosition,
+                    accentColor = seekBarActiveColor,
+                    textColor = TextBackgroundColor,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
             when (sliderStyle) {
                 SliderStyle.DEFAULT -> {
-                    Slider(
-                        value = (sliderPosition ?: effectivePosition).toFloat(),
-                        valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                        onValueChange = {
-                            if (!isListenTogetherGuest) {
-                                sliderPosition = it.toLong()
-                            }
-                        },
-                        onValueChangeFinished = {
-                            if (!isListenTogetherGuest) {
-                                sliderPosition?.let {
-                                    if (isCasting) {
-                                        castHandler?.seekTo(it)
-                                        lastManualSeekTime = System.currentTimeMillis()
-                                    } else {
-                                        playerConnection.player.seekTo(it)
-                                    }
-                                    position = it
-                                }
-                                sliderPosition = null
-                            }
-                        },
-                        enabled = !isListenTogetherGuest,
-                        colors = PlayerSliderColors.getSliderColors(
-                            activeColor = if (useNewPlayerDesign) seekBarActiveColor else seekBarActiveColor.copy(alpha = 0.7f),
-                            // A hairline, not a grey rail: it only reads this faint because
-                            // the bar is added onto the artwork rather than laid over it.
-                            inactiveAlpha = if (additiveChrome) 0.05f else 0.3f,
-                        ),
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .padding(horizontal = PlayerHorizontalPadding)
-                            .flamingoChrome(additiveChrome)
-                            .graphicsLayer { if (additiveChrome) alpha = 0.45f },
-                    )
+                            .fillMaxWidth()
+                            .padding(horizontal = PlayerHorizontalPadding),
+                    ) {
+                        HookWindowRailOverlay(
+                            color = if (useNewPlayerDesign) seekBarActiveColor else seekBarActiveColor.copy(alpha = 0.85f),
+                            horizontalInset = 10.dp,
+                            modifier = Modifier
+                                .flamingoChrome(additiveChrome)
+                                .graphicsLayer { if (additiveChrome) alpha = 0.45f },
+                        )
+                        Slider(
+                            value = (sliderPosition ?: effectivePosition).toFloat(),
+                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                            onValueChange = {
+                                if (!isListenTogetherGuest) {
+                                    sliderPosition = it.toLong()
+                                }
+                            },
+                            onValueChangeFinished = {
+                                if (!isListenTogetherGuest) {
+                                    sliderPosition?.let {
+                                        if (isCasting) {
+                                            castHandler?.seekTo(it)
+                                            lastManualSeekTime = System.currentTimeMillis()
+                                        } else {
+                                            playerConnection.player.seekTo(it)
+                                        }
+                                        position = it
+                                    }
+                                    sliderPosition = null
+                                }
+                            },
+                            enabled = !isListenTogetherGuest,
+                            colors = PlayerSliderColors.getSliderColors(
+                                activeColor = if (useNewPlayerDesign) seekBarActiveColor else seekBarActiveColor.copy(alpha = 0.7f),
+                                // A hairline, not a grey rail: it only reads this faint because
+                                // the bar is added onto the artwork rather than laid over it.
+                                inactiveAlpha = if (additiveChrome) 0.05f else 0.3f,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .flamingoChrome(additiveChrome)
+                                .graphicsLayer { if (additiveChrome) alpha = 0.45f },
+                        )
+                    }
                 }
 
                 SliderStyle.WAVY -> {
@@ -2472,6 +2498,7 @@ fun BottomSheetPlayer(
                             .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha },
                     )
                 }
+            }
             }
 
             Spacer(Modifier.height(4.dp))

@@ -93,6 +93,7 @@ import com.nexamusic.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.nexamusic.music.ui.component.backdrop.backdrops.layerBackdrop
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.nexamusic.music.ui.component.heroFootLiveBlur
+import com.nexamusic.music.ui.component.HookPlaySummaryPill
 import com.nexamusic.music.ui.component.PlayerSliderTrack
 import com.nexamusic.music.ui.theme.PlayerSliderColors
 import com.nexamusic.music.utils.rememberEnumPreference
@@ -1965,6 +1966,16 @@ private fun V2SeekSection(
         label = "trackScale",
     )
     val duration = durationProvider().coerceAtLeast(0)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+    ) {
+        HookPlaySummaryPill(
+            positionMs = positionProvider(),
+            accentColor = activeColor,
+            textColor = timeColor,
+        )
+    }
     // Keep a 23dp visual slot while the Slider retains its 48dp touch target.
     Box(Modifier.fillMaxWidth().height(23.dp), contentAlignment = Alignment.Center) {
     Slider(

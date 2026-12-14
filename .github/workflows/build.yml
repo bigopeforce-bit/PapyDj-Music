@@ -68,6 +68,14 @@ jobs:
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
 
+      - name: Run Hook & Transition Unit Tests
+        run: |
+          ./gradlew testUniversalGmsReleaseUnitTest \
+            --tests "com.nexamusic.music.playback.HookWindowPlannerTest" \
+            --tests "com.nexamusic.music.data.settings.TransitionWindowTest" \
+            --tests "com.nexamusic.music.playback.smart.SectionEntryTest" \
+            --no-configuration-cache --console=plain --warning-mode summary
+
       - name: Build Universal GMS Release APK
         run: |
           VERSION_NAME="${{ steps.version.outputs.version_name }}"

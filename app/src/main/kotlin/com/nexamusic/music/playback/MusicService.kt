@@ -3744,11 +3744,11 @@ class MusicService :
             }
         }
 
-        /** Pre-resolves the current and next queue items (player order). */
+        /** Pre-resolves the current and next two queue items (player order). */
         fun prefetchUpcoming() {
             if (player.mediaItemCount == 0) return
             val index = player.currentMediaItemIndex.coerceAtLeast(0)
-            for (i in index..minOf(index + 1, player.mediaItemCount - 1)) {
+            for (i in index..minOf(index + 2, player.mediaItemCount - 1)) {
                 runCatching { player.getMediaItemAt(i).mediaId }
                     .getOrNull()?.takeIf { it.isNotEmpty() }?.let(::prefetchStreamUrl)
             }

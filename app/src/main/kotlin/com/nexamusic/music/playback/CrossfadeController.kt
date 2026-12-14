@@ -11,9 +11,11 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.nexamusic.music.data.settings.AppSettings
+import com.nexamusic.music.data.settings.HookPlayWindow
 import com.nexamusic.music.data.settings.SmartAnalysis
 import com.nexamusic.music.data.settings.TrackAnalysisState
 import com.nexamusic.music.data.settings.TransitionWindow
+import com.nexamusic.music.extensions.metadata
 import com.nexamusic.music.playback.smart.CrossfadeMode
 import com.nexamusic.music.playback.smart.TrackAnalysis
 import com.nexamusic.music.playback.smart.TransitionPlan
@@ -130,7 +132,16 @@ class CrossfadeController(
     private var lastPlanVerdict = ""
     private var lastLoggedPlan: TransitionPlan? = null
     private var lastAnalysisPublishAt = 0L
-    private var lastHookTrimmedKey: String? = null
+    private var currentHookTrackKey: String? = null
+    private var lockedHookStartMs: Long = -1L
+    private var hookSettled = false
+    private var userManualScrubInTrack = false
+    private var lastHookSeekIssuedAt = 0L
+    private var hookSeekAttempts = 0
+    private var ignoreSeekDiscontinuityUntil = 0L
+    private var lastHandoffMediaId: String? = null
+    private var lastHandoffCueMs: Long = 0L
+    private var armCueRetryCount = 0
     private val timelineWindow = Timeline.Window()
 
     fun isTransitioning(): Boolean = phase != Phase.IDLE
@@ -144,7 +155,16 @@ class CrossfadeController(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            if (reason == Player.DISCONTINUITY_REASON_SEEK) bail()
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                if (phase != Phase.IDLE) {
+                    bail()
+                } else if (
+                    oldPosition.mediaItemIndex == newPosition.mediaItemIndex &&
+                    SystemClock.elapsedRealtime() > ignoreSeekDiscontinuityUntil
+                ) {
+                    userManualScrubInTrack = true
+                }
+            }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -243,29 +263,78 @@ class CrossfadeController(
 
         val duration = player.duration
         val currentItem = player.currentMediaItem
-        if (currentItem != null && duration != C.TIME_UNSET && duration > 70_000L &&
-            AppSettings.smartFadeEnabled.value && AppSettings.hookTrimEnabled.value
-        ) {
-            val key = "${currentItem.mediaId}@${player.currentMediaItemIndex}"
-            if (lastHookTrimmedKey != key) {
-                lastHookTrimmedKey = key
-                val currentAnalysis = analysisFor(currentItem)
-                val hookMs = resolveHookStartMs(currentAnalysis, duration)
-                if (player.currentPosition < (hookMs - 6_000L).coerceAtMost(14_000L) && hookMs > 8_000L) {
-                    player.seekTo(hookMs)
-                    return
+        val trackKey = currentItem?.let { "${it.mediaId}@${player.currentMediaItemIndex}" }
+        val now = SystemClock.elapsedRealtime()
+        if (trackKey != currentHookTrackKey) {
+            currentHookTrackKey = trackKey
+            lockedHookStartMs = if (
+                currentItem != null &&
+                currentItem.mediaId == lastHandoffMediaId &&
+                lastHandoffCueMs > 15_000L &&
+                player.currentPosition >= lastHandoffCueMs - 5_000L
+            ) {
+                lastHandoffCueMs
+            } else {
+                -1L
+            }
+            lastHandoffMediaId = null
+            lastHandoffCueMs = 0L
+            hookSettled = false
+            userManualScrubInTrack = false
+            lastHookSeekIssuedAt = 0L
+            hookSeekAttempts = 0
+            AppSettings.hookPlayWindow.value = null
+            if (AppSettings.smartFadeEnabled.value && AppSettings.hookTrimEnabled.value && player.hasNextMediaItem()) {
+                lastStreamWarmAt = now
+                warmUpcoming()
+            }
+        }
+
+        val hookTrimActive = currentItem != null &&
+            duration != C.TIME_UNSET &&
+            duration > HookWindowPlanner.MIN_TRIM_DURATION_MS &&
+            AppSettings.smartFadeEnabled.value &&
+            AppSettings.hookTrimEnabled.value &&
+            AppSettings.hookWindowSeconds.intValue > 0 &&
+            player.hasNextMediaItem()
+
+        if (hookTrimActive && currentItem != null) {
+            val currentAnalysis = analysisFor(currentItem)
+            if (lockedHookStartMs <= 0L || (!hookSettled && hookSeekAttempts == 0)) {
+                lockedHookStartMs = HookWindowPlanner.resolveHookStartMs(currentAnalysis, duration)
+            }
+            val hookMs = lockedHookStartMs
+            if (hookMs > 8_000L && !userManualScrubInTrack) {
+                if (player.currentPosition < hookMs - 4_000L) {
+                    if (
+                        player.isCurrentMediaItemSeekable &&
+                        now - lastHookSeekIssuedAt >= 800L &&
+                        hookSeekAttempts < 4
+                    ) {
+                        ignoreSeekDiscontinuityUntil = now + 1_200L
+                        lastHookSeekIssuedAt = now
+                        hookSeekAttempts++
+                        player.seekTo(hookMs)
+                        return
+                    }
+                } else {
+                    hookSettled = true
                 }
             }
+        } else {
+            AppSettings.hookPlayWindow.value = null
+            AppSettings.nextDropCountdownSec.value = null
         }
 
         if (!player.hasNextMediaItem()) {
             AppSettings.smartTransitionWindow.value = null
+            AppSettings.hookPlayWindow.value = null
+            AppSettings.nextDropCountdownSec.value = null
             return
         }
 
         if (duration == C.TIME_UNSET || duration <= 0L) return
-        val now = SystemClock.elapsedRealtime()
-        if (duration - player.currentPosition <= 30_000L && now - lastStreamWarmAt >= 20_000L) {
+        if (duration - player.currentPosition <= 35_000L && now - lastStreamWarmAt >= 12_000L) {
             lastStreamWarmAt = now
             warmUpcoming()
         }
@@ -338,24 +407,30 @@ class CrossfadeController(
         }
 
         val winSec = AppSettings.hookWindowSeconds.intValue
-        if (AppSettings.hookTrimEnabled.value && winSec > 0 && duration > 70_000L) {
-            val hookAnchorMs = resolveHookStartMs(currentAnalysis, duration)
-            var hookWindowEndMs = (hookAnchorMs + winSec * 1000L).coerceAtMost(duration - 8_000L)
-            if (currentAnalysis.bpm > 20.0) {
-                val phraseMs = (60_000.0 / currentAnalysis.bpm) * 16.0
-                val phrases = ((hookWindowEndMs - hookAnchorMs) / phraseMs).roundToLong().coerceAtLeast(1L)
-                hookWindowEndMs = (hookAnchorMs + (phrases * phraseMs).roundToLong()).coerceAtMost(duration - 8_000L)
-            }
-            if (hookWindowEndMs > hookAnchorMs + 10_000L) {
+        if (AppSettings.hookTrimEnabled.value && winSec > 0 && duration > HookWindowPlanner.MIN_TRIM_DURATION_MS) {
+            val hookAnchorMs = lockedHookStartMs.takeIf { it > 0L }
+                ?: HookWindowPlanner.resolveHookStartMs(currentAnalysis, duration).also { lockedHookStartMs = it }
+            val hookWindowEndMs = HookWindowPlanner.computeHookWindowEndMs(
+                hookAnchorMs = hookAnchorMs,
+                windowSeconds = winSec,
+                bpm = currentAnalysis.bpm,
+                durationMs = duration,
+            )
+            if (hookWindowEndMs != null) {
+                AppSettings.hookPlayWindow.value = HookPlayWindow(
+                    startMs = hookAnchorMs,
+                    endMs = hookWindowEndMs,
+                    totalMs = duration,
+                )
                 val remainingToHookEnd = hookWindowEndMs - player.currentPosition
                 AppSettings.nextDropCountdownSec.value = (remainingToHookEnd / 1000L).toInt().coerceAtLeast(0)
+                val now = SystemClock.elapsedRealtime()
+                if (remainingToHookEnd <= 45_000L && now - lastStreamWarmAt >= 12_000L) {
+                    lastStreamWarmAt = now
+                    warmUpcoming()
+                }
                 if (remainingToHookEnd <= ARM_LEAD_MS) {
-                    val nextHookCueMs = when {
-                        nextDuration > 70_000L -> resolveHookStartMs(nextAnalysis, nextDuration)
-                        nextAnalysis.mixInTime > 12.0 -> (nextAnalysis.mixInTime * 1000.0).roundToLong()
-                        nextAnalysis.introEndTime > 12.0 -> (nextAnalysis.introEndTime * 1000.0).roundToLong()
-                        else -> 42_000L
-                    }
+                    val nextHookCueMs = HookWindowPlanner.resolveHookStartMs(nextAnalysis, nextDuration)
                     val fade = plan.fadeMs.takeIf { it >= 3_000L } ?: 6_000L
                     begin(
                         fade,
@@ -374,8 +449,12 @@ class CrossfadeController(
                     )
                     return
                 }
+            } else {
+                AppSettings.hookPlayWindow.value = null
+                AppSettings.nextDropCountdownSec.value = null
             }
         } else {
+            AppSettings.hookPlayWindow.value = null
             AppSettings.nextDropCountdownSec.value = null
         }
 
@@ -429,18 +508,6 @@ class CrossfadeController(
         )
     }
 
-    private fun resolveHookStartMs(analysis: TrackAnalysis, durationMs: Long): Long {
-        if (durationMs <= 70_000L) return 0L
-        val candidateSec = when {
-            analysis.mixInTime > 12.0 -> analysis.mixInTime
-            analysis.introEndTime > 12.0 -> analysis.introEndTime
-            else -> (durationMs / 1000.0) * 0.28
-        }
-        val minMs = 15_000L
-        val maxMs = (durationMs * 52L) / 100L
-        return (candidateSec * 1000.0).roundToLong().coerceIn(minMs, maxMs.coerceAtLeast(minMs))
-    }
-
     private fun publishAnalysisState() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastAnalysisPublishAt < IDLE_STEP_MS) return
@@ -476,6 +543,8 @@ class CrossfadeController(
     }
 
     private fun queuedDurationMs(item: MediaItem): Long {
+        val metaMs = item.metadata?.duration?.takeIf { it > 0 }?.toLong()?.times(1000L)
+        if (metaMs != null) return metaMs
         val uri = item.localConfiguration?.uri ?: return 0L
         val seconds = runCatching { uri.getQueryParameter("d") }.getOrNull()?.toLongOrNull() ?: return 0L
         return if (seconds > 0) seconds * 1000L else 0L
@@ -522,6 +591,7 @@ class CrossfadeController(
         lastTempoUpdateAt = 0L
         render = renderStyle
         armDeadline = SystemClock.elapsedRealtime() + ARM_TIMEOUT_MS
+        armCueRetryCount = 0
         handedOff = false
         outgoing = out
         incoming = into
@@ -561,6 +631,16 @@ class CrossfadeController(
 
         if (expired && !ready) return bail()
 
+        // Resolving streams can ignore the initial cue offset passed to setMediaItems before
+        // container headers arrive; re-seek standby while paused before entering the crossfade.
+        if (ready && incomingCueTimeMs > 5_000L && abs(into.currentPosition - incomingCueTimeMs) > 4_000L) {
+            if (into.isCurrentMediaItemSeekable && armCueRetryCount < 3) {
+                armCueRetryCount++
+                into.seekTo(into.currentMediaItemIndex, incomingCueTimeMs)
+                return
+            }
+        }
+
         // Start at the planner's explicit opening point. Deriving it from end - fade
         // is wrong for plans such as GAPLESS, whose marker window is wider than its fade.
         val atFadePoint = fadeStartMs <= 0L || out.currentPosition >= fadeStartMs
@@ -579,6 +659,9 @@ class CrossfadeController(
         reconcileQueue(outgoingPlayer, incomingPlayer)
 
         incomingPlayer.volume = 0f
+        if (incomingCueTimeMs > 5_000L && abs(incomingPlayer.currentPosition - incomingCueTimeMs) > 8_000L) {
+            incomingCueTimeMs = incomingPlayer.currentPosition.coerceAtLeast(0L)
+        }
         incomingPlayer.playWhenReady = true
 
         Log.d(TAG, "handoff at cue=${incomingPlayer.currentPosition}ms out=${outgoingPlayer.currentPosition}ms")
@@ -596,6 +679,8 @@ class CrossfadeController(
 
         AppSettings.smartMixInProgress.value = isRealMix()
         AppSettings.smartTransitionWindow.value = null
+        AppSettings.hookPlayWindow.value = null
+        AppSettings.nextDropCountdownSec.value = null
         phase = Phase.FADING
     }
 
@@ -703,6 +788,10 @@ class CrossfadeController(
             incoming?.let(::retire)
         }
 
+        val handedOffSuccess = handedOff
+        val handedOffCue = incomingCueTimeMs
+        val handedOffId = incoming?.currentMediaItem?.mediaId
+
         outgoing = null
         incoming = null
         handedOff = false
@@ -711,8 +800,19 @@ class CrossfadeController(
         fadeStartMs = 0L
         fadeEndMs = 0L
         incomingPlaybackRate = 1.0
+        armCueRetryCount = 0
         djEngine?.clearActivePlan()
         phase = Phase.IDLE
+
+        if (handedOffSuccess) {
+            lastHandoffMediaId = handedOffId
+            lastHandoffCueMs = handedOffCue
+            currentHookTrackKey = null
+            if (AppSettings.smartFadeEnabled.value && AppSettings.hookTrimEnabled.value) {
+                lastStreamWarmAt = SystemClock.elapsedRealtime()
+                warmUpcoming()
+            }
+        }
     }
 
     private fun stillWorthFading(): Boolean {
