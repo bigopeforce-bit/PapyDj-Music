@@ -114,6 +114,8 @@ import com.nexamusic.music.constants.AutoLoadMoreKey
 import com.nexamusic.music.constants.AutoSkipNextOnErrorKey
 import com.nexamusic.music.constants.AutoDjMixingEnabledKey
 import com.nexamusic.music.constants.HookFirstTrimEnabledKey
+import com.nexamusic.music.constants.RemixConsoleEnabledKey
+import com.nexamusic.music.constants.HookWindowSecondsKey
 import com.nexamusic.music.constants.CreativeTransitionsEnabledKey
 import com.nexamusic.music.constants.DjReverbTypeKey
 import com.nexamusic.music.constants.DjDelayTypeKey
@@ -570,6 +572,7 @@ class MusicService :
             equalizerFor = { target -> playerEqualizers[target] },
             smartAnalysisFor = { mediaId -> trackAnalyzer?.analysisFor(mediaId) },
             recorderFor = { target -> playerMixRecorders[target] },
+            vocalSuppressionFor = { target -> playerVocalSuppressionProcessors[target] },
         )
     }
 
@@ -1095,6 +1098,8 @@ class MusicService :
         val autoMix: Boolean,
         val creative: Boolean,
         val hookTrim: Boolean,
+        val remixConsole: Boolean,
+        val hookWindowSec: Int,
         val reverb: ReverbType,
         val delay: DelayType,
     )
@@ -1111,6 +1116,8 @@ class MusicService :
                 autoMix = autoMix,
                 creative = autoMix && (prefs[CreativeTransitionsEnabledKey] ?: true),
                 hookTrim = autoMix && (prefs[HookFirstTrimEnabledKey] ?: true),
+                remixConsole = prefs[RemixConsoleEnabledKey] ?: true,
+                hookWindowSec = (prefs[HookWindowSecondsKey] ?: 45).coerceIn(0, 120),
                 reverb = prefs[DjReverbTypeKey].toEnum(ReverbType.AUTO),
                 delay = prefs[DjDelayTypeKey].toEnum(DelayType.AUTO),
             )
@@ -1118,6 +1125,8 @@ class MusicService :
             AppSettings.crossfadeSeconds.floatValue = if (preferences.enabled) preferences.durationSeconds else 0f
             AppSettings.smartFadeEnabled.value = preferences.autoMix
             AppSettings.hookTrimEnabled.value = preferences.hookTrim
+            AppSettings.remixConsoleEnabled.value = preferences.remixConsole
+            AppSettings.hookWindowSeconds.intValue = preferences.hookWindowSec
             if (!preferences.autoMix) trackAnalyzer?.cancelPending()
             djEngine.enabled = preferences.autoMix
             djEngine.creativeEnabled = preferences.creative

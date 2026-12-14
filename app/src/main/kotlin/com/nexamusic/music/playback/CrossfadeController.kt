@@ -339,11 +339,13 @@ class CrossfadeController(
             null
         }
 
-        if (AppSettings.hookTrimEnabled.value && duration > 70_000L) {
+        val winSec = AppSettings.hookWindowSeconds.intValue
+        if (AppSettings.hookTrimEnabled.value && winSec > 0 && duration > 70_000L) {
             val hookAnchorMs = resolveHookStartMs(currentAnalysis, duration)
-            val hookWindowEndMs = (hookAnchorMs + 45_000L).coerceAtMost(duration - 8_000L)
+            val hookWindowEndMs = (hookAnchorMs + winSec * 1000L).coerceAtMost(duration - 8_000L)
             if (hookWindowEndMs > hookAnchorMs + 10_000L) {
                 val remainingToHookEnd = hookWindowEndMs - player.currentPosition
+                AppSettings.nextDropCountdownSec.value = (remainingToHookEnd / 1000L).toInt().coerceAtLeast(0)
                 if (remainingToHookEnd <= ARM_LEAD_MS) {
                     val nextHookCueMs = if (nextDuration > 70_000L) {
                         resolveHookStartMs(nextAnalysis, nextDuration)
@@ -369,6 +371,8 @@ class CrossfadeController(
                     return
                 }
             }
+        } else {
+            AppSettings.nextDropCountdownSec.value = null
         }
 
         if (plan.blocked) return

@@ -4,12 +4,19 @@
 
 package com.nexamusic.music.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,13 +24,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,19 +57,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.nexamusic.music.LocalPlayerConnection
+import com.nexamusic.music.constants.RemixConsoleEnabledKey
+import com.nexamusic.music.playback.dj.CrossfaderCurve
 import com.nexamusic.music.playback.dj.DeckId
 import com.nexamusic.music.playback.dj.DeckUiState
 import com.nexamusic.music.playback.dj.DjEffectType
+import com.nexamusic.music.playback.dj.DjSamplePad
 import com.nexamusic.music.playback.dj.HotCuePoint
 import com.nexamusic.music.ui.component.SymbolIcon
 import com.nexamusic.music.ui.component.sf
 import com.nexamusic.music.ui.component.shapes.ContinuousRoundedRectangle
 import com.nexamusic.music.ui.ios.compat.AppTheme
 import com.nexamusic.music.ui.ios.compat.Slider
+import com.nexamusic.music.ui.ios.compat.Switch
 import com.nexamusic.music.ui.ios.compat.Text
 import com.nexamusic.music.ui.ios.foundation.IosTheme
 import com.nexamusic.music.ui.screens.settings.SettingsPage
 import com.nexamusic.music.ui.theme.AppleTokens
+import com.nexamusic.music.utils.rememberPreference
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -73,6 +86,7 @@ fun DjConsoleScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val controller = remember(playerConnection) { playerConnection.djRemixController }
     val state by controller.state.collectAsStateWithLifecycle()
+    val (remixConsoleEnabled, onRemixConsoleEnabledChange) = rememberPreference(RemixConsoleEnabledKey, true)
     var mixerDeck by remember { mutableStateOf(DeckId.A) }
 
     DisposableEffect(controller) {
@@ -92,10 +106,40 @@ fun DjConsoleScreen(
             modifier = Modifier.fillMaxWidth().padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Top bar: WAV Mix Recorder + AI DJ Set generator shortcut
+            // Global Remix Console On/Off Switch
+            GlassSectionCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "DJ Remix Console",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = IosTheme.colors.label,
+                        )
+                        Text(
+                            text = if (remixConsoleEnabled) "Enabled across Home, Now Playing & Player Menu" else "Hidden from Home & Now Playing",
+                            fontSize = 11.sp,
+                            color = IosTheme.colors.secondaryLabel,
+                        )
+                    }
+                    Switch(
+                        checked = remixConsoleEnabled,
+                        onCheckedChange = { enabled ->
+                            onRemixConsoleEnabledChange(enabled)
+                            if (!enabled) navController.navigateUp()
+                        },
+                    )
+                }
+            }
+
+            // Master Action Strip: Mix Recorder + Hook Trim + AI Set
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val recColor = if (state.isRecording) AppleTokens.AccentRed else IosTheme.colors.secondarySystemFill
@@ -105,7 +149,7 @@ fun DjConsoleScreen(
                         .clip(ContinuousRoundedRectangle(14.dp))
                         .background(recColor)
                         .clickable { controller.toggleRecording() }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(
@@ -120,40 +164,29 @@ fun DjConsoleScreen(
                         )
                         Text(
                             text = if (state.isRecording) {
-                                "STOP REC • ${formatClock(state.recordedMs)}"
+                                "STOP • ${formatClock(state.recordedMs)}"
                             } else {
-                                "RECORD WAV MIX"
+                                "REC MIX"
                             },
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
                             color = if (state.isRecording) Color.White else IosTheme.colors.label,
                             maxLines = 1,
                         )
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(ContinuousRoundedRectangle(14.dp))
-                        .background(
-                            if (state.hookTrimEnabled) IosTheme.colors.systemOrange.copy(alpha = 0.25f)
-                            else IosTheme.colors.secondarySystemFill
-                        )
-                        .border(
-                            1.dp,
-                            if (state.hookTrimEnabled) IosTheme.colors.systemOrange else Color.White.copy(alpha = 0.1f),
-                            ContinuousRoundedRectangle(14.dp)
-                        )
-                        .clickable { controller.toggleHookTrim() }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                ) {
-                    Text(
-                        text = if (state.hookTrimEnabled) "HOOK ON" else "HOOK OFF",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (state.hookTrimEnabled) IosTheme.colors.systemOrange else IosTheme.colors.secondaryLabel,
-                    )
-                }
+                SnapPill(
+                    label = if (state.hookTrimEnabled) "HOOK ON" else "HOOK OFF",
+                    active = state.hookTrimEnabled,
+                    tint = IosTheme.colors.systemOrange,
+                ) { controller.toggleHookTrim() }
+
+                SnapPill(
+                    label = "QUANTIZE",
+                    active = state.quantizeEnabled,
+                    tint = IosTheme.colors.systemGreen,
+                ) { controller.toggleQuantize() }
 
                 Box(
                     modifier = Modifier
@@ -161,23 +194,57 @@ fun DjConsoleScreen(
                         .background(IosTheme.colors.systemPurple.copy(alpha = 0.22f))
                         .border(1.dp, IosTheme.colors.systemPurple.copy(alpha = 0.45f), ContinuousRoundedRectangle(14.dp))
                         .clickable { navController.navigate("ai_dj_set") }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        SymbolIcon(
-                            symbol = sf("slider.horizontal.3"),
-                            contentDescription = "AI DJ Set",
-                            tint = IosTheme.colors.systemPurple,
-                            modifier = Modifier.size(16.dp),
-                        )
+                    Text(
+                        text = "AI Set",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = IosTheme.colors.label,
+                    )
+                }
+            }
+
+            // Harmonic Match + Next Drop Countdown + Split Cue + Auto-Sort Queue
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SnapPill(
+                    label = if (state.splitCueEnabled) "SPLIT CUE ON" else "SPLIT CUE",
+                    active = state.splitCueEnabled,
+                    tint = IosTheme.colors.systemCyan,
+                    modifier = Modifier.weight(1f),
+                ) { controller.toggleSplitCue() }
+
+                SnapPill(
+                    label = "AUTO-SORT SET",
+                    active = false,
+                    tint = IosTheme.colors.systemPurple,
+                    modifier = Modifier.weight(1f),
+                ) { controller.sortQueueHarmonically() }
+            }
+
+            if (state.harmonicMatchLabel != null || state.nextDropCountdownSec != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    state.harmonicMatchLabel?.let {
                         Text(
-                            text = "AI Set",
-                            fontSize = 13.sp,
+                            text = it,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = IosTheme.colors.label,
+                            color = IosTheme.colors.systemPurple,
+                        )
+                    }
+                    state.nextDropCountdownSec?.let { sec ->
+                        Text(
+                            text = "Next Drop in ${sec}s",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = IosTheme.colors.systemOrange,
                         )
                     }
                 }
@@ -201,7 +268,8 @@ fun DjConsoleScreen(
                 onSelectMixer = { mixerDeck = DeckId.A },
                 onPlayPause = { controller.togglePlayPause(DeckId.A) },
                 onSeekFraction = { controller.seekToFraction(DeckId.A, it) },
-                onSeekBy = { controller.seekBy(DeckId.A, it) },
+                onBeatJump = { controller.beatJump(DeckId.A, it) },
+                onNudge = { controller.nudgeDeck(DeckId.A, it) },
                 onLoadNext = { controller.loadNextFromQueue(DeckId.A) },
                 onJumpHook = { controller.jumpToHook(DeckId.A) },
                 onSyncBpm = { controller.syncBpm(DeckId.A) },
@@ -218,7 +286,8 @@ fun DjConsoleScreen(
                 onSelectMixer = { mixerDeck = DeckId.B },
                 onPlayPause = { controller.togglePlayPause(DeckId.B) },
                 onSeekFraction = { controller.seekToFraction(DeckId.B, it) },
-                onSeekBy = { controller.seekBy(DeckId.B, it) },
+                onBeatJump = { controller.beatJump(DeckId.B, it) },
+                onNudge = { controller.nudgeDeck(DeckId.B, it) },
                 onLoadNext = { controller.loadNextFromQueue(DeckId.B) },
                 onJumpHook = { controller.jumpToHook(DeckId.B) },
                 onSyncBpm = { controller.syncBpm(DeckId.B) },
@@ -228,7 +297,7 @@ fun DjConsoleScreen(
                 onClearHotCue = { slot -> controller.clearHotCue(DeckId.B, slot) },
             )
 
-            // Equal-Power Crossfader Card
+            // Equal-Power Crossfader + Curve Card
             GlassSectionCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -241,12 +310,15 @@ fun DjConsoleScreen(
                         fontWeight = FontWeight.Bold,
                         color = IosTheme.colors.secondaryLabel,
                     )
-                    Text(
-                        text = "A ${(state.deckA.volume * 100).roundToInt()}%  •  B ${(state.deckB.volume * 100).roundToInt()}%",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = IosTheme.colors.label,
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        CrossfaderCurve.entries.forEach { curve ->
+                            SnapPill(
+                                label = curve.label,
+                                active = state.crossfaderCurve == curve,
+                                tint = AppleTokens.AccentRed,
+                            ) { controller.setCrossfaderCurve(curve) }
+                        }
+                    }
                 }
                 Slider(
                     value = state.crossfader,
@@ -259,19 +331,19 @@ fun DjConsoleScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SnapPill(
-                        label = "DECK A",
+                        label = "DECK A (${(state.deckA.volume * 100).roundToInt()}%)",
                         active = state.crossfader <= -0.85f,
                         tint = IosTheme.colors.systemCyan,
                         modifier = Modifier.weight(1f),
                     ) { controller.setCrossfader(-1f) }
                     SnapPill(
-                        label = "50/50 BLEND",
+                        label = "50/50",
                         active = kotlin.math.abs(state.crossfader) < 0.15f,
                         tint = AppleTokens.AccentRed,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(0.75f),
                     ) { controller.setCrossfader(0f) }
                     SnapPill(
-                        label = "DECK B",
+                        label = "DECK B (${(state.deckB.volume * 100).roundToInt()}%)",
                         active = state.crossfader >= 0.85f,
                         tint = IosTheme.colors.systemOrange,
                         modifier = Modifier.weight(1f),
@@ -279,7 +351,7 @@ fun DjConsoleScreen(
                 }
             }
 
-            // Channel Strip: EQ + Filter + Tempo + Live FX for selected Deck
+            // Channel Strip: Stems / Vocal Suppression + EQ + Filter + Tempo + Key Lock + Live FX
             GlassSectionCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -287,7 +359,7 @@ fun DjConsoleScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "CHANNEL DSP & FX",
+                        text = "CHANNEL DSP, STEMS & FX",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = IosTheme.colors.secondaryLabel,
@@ -306,6 +378,38 @@ fun DjConsoleScreen(
                     }
                 }
 
+                // Stem / Vocal Suppression + Mode pills
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SnapPill(
+                        label = if (selectedDeckState.vocalSuppression > 0.5f) "INSTRUMENTAL ON" else "INST MODE",
+                        active = selectedDeckState.vocalSuppression > 0.5f,
+                        tint = IosTheme.colors.systemTeal,
+                        modifier = Modifier.weight(1f),
+                    ) { controller.toggleInstrumental(mixerDeck) }
+                    SnapPill(
+                        label = if (selectedDeckState.keyLock) "KEY LOCK ON" else "KEY LOCK",
+                        active = selectedDeckState.keyLock,
+                        tint = IosTheme.colors.systemPurple,
+                        modifier = Modifier.weight(1f),
+                    ) { controller.toggleKeyLock(mixerDeck) }
+                    SnapPill(
+                        label = if (selectedDeckState.slipMode) "SLIP ON" else "SLIP",
+                        active = selectedDeckState.slipMode,
+                        tint = IosTheme.colors.systemYellow,
+                    ) { controller.toggleSlipMode(mixerDeck) }
+                }
+
+                DspSliderRow(
+                    label = "VOCAL / ACAPELLA REDUCER",
+                    valueText = "${(selectedDeckState.vocalSuppression * 100).roundToInt()}%",
+                    value = selectedDeckState.vocalSuppression,
+                    range = 0f..1f,
+                    onReset = { controller.setVocalSuppression(mixerDeck, 0f) },
+                    onValueChange = { controller.setVocalSuppression(mixerDeck, it) },
+                )
                 DspSliderRow(
                     label = "LOW EQ (120Hz)",
                     valueText = "${signedDb(selectedDeckState.eqLowDb)} dB",
@@ -350,6 +454,14 @@ fun DjConsoleScreen(
                     onReset = { controller.setTempo(mixerDeck, 1f) },
                     onValueChange = { controller.setTempo(mixerDeck, it) },
                 )
+                DspSliderRow(
+                    label = "FX WET / DRY DEPTH",
+                    valueText = "${(selectedDeckState.fxDepth * 100).roundToInt()}%",
+                    value = selectedDeckState.fxDepth,
+                    range = 0.15f..1f,
+                    onReset = { controller.setFxDepth(mixerDeck, 0.5f) },
+                    onValueChange = { controller.setFxDepth(mixerDeck, it) },
+                )
 
                 Text(
                     text = "LIVE PERFORMANCE FX",
@@ -378,6 +490,73 @@ fun DjConsoleScreen(
                     }
                 }
             }
+
+            // 8-Pad DJ Sampler / Soundboard
+            GlassSectionCard {
+                Text(
+                    text = "8-PAD DJ SAMPLER",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = IosTheme.colors.secondaryLabel,
+                )
+                val rows = DjSamplePad.entries.chunked(4)
+                rows.forEach { rowPads ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowPads.forEach { pad ->
+                            SnapPill(
+                                label = pad.label,
+                                active = false,
+                                tint = IosTheme.colors.systemCyan,
+                                modifier = Modifier.weight(1f),
+                            ) { controller.triggerSample(pad) }
+                        }
+                    }
+                }
+            }
+
+            // Saved Mix History
+            if (state.recordedMixes.isNotEmpty()) {
+                GlassSectionCard {
+                    Text(
+                        text = "RECORDED MIXES (${state.recordedMixes.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = IosTheme.colors.secondaryLabel,
+                    )
+                    state.recordedMixes.take(6).forEach { mix ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = mix.name,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = IosTheme.colors.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${mix.sizeKb} KB WAV",
+                                    fontSize = 10.sp,
+                                    color = IosTheme.colors.secondaryLabel,
+                                )
+                            }
+                            SnapPill(label = "PLAY", active = false, tint = IosTheme.colors.systemGreen) {
+                                controller.playSavedMix(mix.path)
+                            }
+                            SnapPill(label = "DEL", active = false, tint = AppleTokens.AccentRed) {
+                                controller.deleteSavedMix(mix.path)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -402,7 +581,7 @@ private fun GlassSectionCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DeckCard(
     deck: DeckUiState,
@@ -411,7 +590,8 @@ private fun DeckCard(
     onSelectMixer: () -> Unit,
     onPlayPause: () -> Unit,
     onSeekFraction: (Float) -> Unit,
-    onSeekBy: (Long) -> Unit,
+    onBeatJump: (Float) -> Unit,
+    onNudge: (Float) -> Unit,
     onLoadNext: () -> Unit,
     onJumpHook: () -> Unit,
     onSyncBpm: () -> Unit,
@@ -420,6 +600,17 @@ private fun DeckCard(
     onHotCue: (Int) -> Unit,
     onClearHotCue: (Int) -> Unit,
 ) {
+    val infiniteTransition = rememberInfiniteTransition(label = "vinylSpin")
+    val spinAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "vinylAngle",
+    )
+
     GlassSectionCard(
         accentBorder = if (isMixerFocused) accentColor.copy(alpha = 0.7f) else null,
     ) {
@@ -428,11 +619,22 @@ private fun DeckCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Interactive Vinyl Jog Wheel Platter (drag horizontally to pitch bend / nudge)
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(ContinuousRoundedRectangle(10.dp))
-                    .background(accentColor.copy(alpha = 0.18f)),
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF1A1A1E))
+                    .border(2.dp, accentColor, CircleShape)
+                    .pointerInput(deck.id) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = { onNudge(0f) },
+                            onDragCancel = { onNudge(0f) },
+                        ) { _, dragAmount ->
+                            onNudge((dragAmount / 80f).coerceIn(-0.06f, 0.06f))
+                        }
+                    }
+                    .rotate(if (deck.isPlaying) spinAngle else 0f),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!deck.artworkUrl.isNullOrBlank()) {
@@ -440,7 +642,7 @@ private fun DeckCard(
                         model = deck.artworkUrl,
                         contentDescription = deck.title,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.size(34.dp).clip(CircleShape),
                     )
                 } else {
                     Text(
@@ -515,11 +717,13 @@ private fun DeckCard(
             }
         }
 
-        // Interactive live waveform with loop band, cue pins & beat grid
+        // Interactive live waveform with Beat Grid ticks, loop band, cue pins & playhead
         WaveformDisplay(
             bars = deck.waveform,
             progress = if (deck.durationMs > 0L) (deck.positionMs.toFloat() / deck.durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
             durationMs = deck.durationMs,
+            bpm = deck.bpm,
+            anchorBeatMs = deck.anchorBeatMs,
             loopActive = deck.loopActive,
             loopStartMs = deck.loopStartMs,
             loopEndMs = deck.loopEndMs,
@@ -528,13 +732,13 @@ private fun DeckCard(
             onSeekFraction = onSeekFraction,
         )
 
-        // Transport + Load + Sync strip
+        // Beat Jump Strip (-4, -1, +1, +4 beats) + HOOK + SYNC + NEXT
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SnapPill(label = "-10s", active = false, tint = accentColor) { onSeekBy(-10_000L) }
-            SnapPill(label = "+10s", active = false, tint = accentColor) { onSeekBy(10_000L) }
+            SnapPill(label = "-4B", active = false, tint = accentColor) { onBeatJump(-4f) }
+            SnapPill(label = "+4B", active = false, tint = accentColor) { onBeatJump(4f) }
             SnapPill(label = "HOOK", active = false, tint = IosTheme.colors.systemOrange) { onJumpHook() }
             SnapPill(label = "SYNC", active = kotlin.math.abs(deck.tempoRatio - 1f) > 0.005f, tint = accentColor, modifier = Modifier.weight(1f)) {
                 onSyncBpm()
@@ -625,6 +829,8 @@ private fun WaveformDisplay(
     bars: List<Float>,
     progress: Float,
     durationMs: Long,
+    bpm: Float,
+    anchorBeatMs: Float,
     loopActive: Boolean,
     loopStartMs: Long,
     loopEndMs: Long,
@@ -659,7 +865,22 @@ private fun WaveformDisplay(
             val stepW = size.width / count
             val barW = (stepW * 0.62f).coerceAtLeast(2f)
 
-            // Active loop shaded bracket
+            // Beat grid subtle vertical ticks every 4 beats
+            if (bpm > 20f && durationMs > 0L) {
+                val barMs = (60_000f / bpm) * 4f
+                var t = anchorBeatMs
+                while (t < durationMs.toFloat()) {
+                    val gx = (t / durationMs.toFloat()).coerceIn(0f, 1f) * size.width
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.08f),
+                        start = Offset(gx, 0f),
+                        end = Offset(gx, size.height),
+                        strokeWidth = 1f,
+                    )
+                    t += barMs
+                }
+            }
+
             if (loopActive && durationMs > 0L) {
                 val startX = (loopStartMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
                 val endX = (loopEndMs.toFloat() / durationMs).coerceIn(0f, 1f) * size.width
@@ -686,7 +907,6 @@ private fun WaveformDisplay(
                 )
             }
 
-            // Hot Cue vertical pins
             if (durationMs > 0L) {
                 hotCues.forEachIndexed { slot, cue ->
                     if (cue != null) {
@@ -701,7 +921,6 @@ private fun WaveformDisplay(
                 }
             }
 
-            // Playhead needle
             val playX = progress * size.width
             drawLine(
                 brush = Brush.verticalGradient(listOf(Color.White, accentColor)),

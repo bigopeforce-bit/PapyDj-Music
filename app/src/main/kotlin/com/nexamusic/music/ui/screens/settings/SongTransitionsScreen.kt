@@ -31,6 +31,8 @@ import androidx.navigation.NavController
 import com.nexamusic.music.R
 import com.nexamusic.music.constants.AutoDjMixingEnabledKey
 import com.nexamusic.music.constants.HookFirstTrimEnabledKey
+import com.nexamusic.music.constants.RemixConsoleEnabledKey
+import com.nexamusic.music.constants.HookWindowSecondsKey
 import com.nexamusic.music.constants.CreativeTransitionsEnabledKey
 import com.nexamusic.music.constants.CrossfadeDurationKey
 import com.nexamusic.music.constants.CrossfadeEnabledKey
@@ -74,6 +76,8 @@ fun SongTransitionsScreen(navController: NavController) {
     val (duration, onDurationChange) = rememberPreference(CrossfadeDurationKey, defaultValue = 5f)
     val (creative, onCreativeChange) = rememberPreference(CreativeTransitionsEnabledKey, defaultValue = true)
     val (hookTrim, onHookTrimChange) = rememberPreference(HookFirstTrimEnabledKey, defaultValue = true)
+    val (remixConsoleEnabled, onRemixConsoleEnabledChange) = rememberPreference(RemixConsoleEnabledKey, defaultValue = true)
+    val (hookWindowSec, onHookWindowSecChange) = rememberPreference(HookWindowSecondsKey, defaultValue = 45)
     val (bitPerfect) = rememberPreference(BitPerfectKey, false)
     val (reverb, onReverbChange) = rememberEnumPreference(DjReverbTypeKey, ReverbType.AUTO)
     val (delay, onDelayChange) = rememberEnumPreference(DjDelayTypeKey, DelayType.AUTO)
@@ -180,6 +184,13 @@ fun SongTransitionsScreen(navController: NavController) {
                 IosSettingsGroup(
                     items = listOf(
                         IosSettingsItem(
+                            icon = painterResource(R.drawable.equalizer),
+                            title = { Text("DJ Remix Console") },
+                            description = { Text("Show Dual-Deck Remix Console on Home, Now Playing & Player Menu") },
+                            trailingContent = { Switch(checked = remixConsoleEnabled, onCheckedChange = onRemixConsoleEnabledChange) },
+                            onClick = { onRemixConsoleEnabledChange(!remixConsoleEnabled) },
+                        ),
+                        IosSettingsItem(
                             icon = painterResource(R.drawable.ic_queue_crossfade),
                             title = { Text(stringResource(R.string.song_transitions)) },
                             trailingContent = { Switch(checked = enabled, onCheckedChange = onEnabledChange) },
@@ -231,9 +242,32 @@ fun SongTransitionsScreen(navController: NavController) {
                             IosSettingsItem(
                                 icon = painterResource(R.drawable.equalizer),
                                 title = { Text("Hook-First Main Part Trim") },
-                                description = { Text("Jump straight into each song's main hook (~45s) and DJ-mix to the next drop") },
+                                description = { Text("Jump straight into each song's main hook and DJ-mix to the next drop") },
                                 trailingContent = { Switch(checked = hookTrim, onCheckedChange = onHookTrimChange) },
                                 onClick = { onHookTrimChange(!hookTrim) },
+                            ),
+                            IosSettingsItem(
+                                icon = painterResource(R.drawable.equalizer),
+                                title = { Text("Hook Window Duration") },
+                                description = {
+                                    Text(
+                                        when (hookWindowSec) {
+                                            30 -> "30 seconds (Fast Party)"
+                                            45 -> "45 seconds (Default)"
+                                            60 -> "60 seconds (Extended)"
+                                            else -> "Full Song"
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    val next = when (hookWindowSec) {
+                                        30 -> 45
+                                        45 -> 60
+                                        60 -> 0
+                                        else -> 30
+                                    }
+                                    onHookWindowSecChange(next)
+                                },
                             ),
                         ),
                     )

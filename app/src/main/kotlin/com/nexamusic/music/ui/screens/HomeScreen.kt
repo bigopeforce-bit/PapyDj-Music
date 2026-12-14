@@ -588,14 +588,15 @@ fun HomeScreen(
                     }
 
                     item(key = "home_feed_filters", contentType = "home_feed_filters") {
+                        val (remixConsoleEnabled) = rememberPreference(com.nexamusic.music.constants.RemixConsoleEnabledKey, true)
                         HomeFeedFilterRow(
                             moodChips = if (showMoodFilters) homePage?.chips.orEmpty().filter { it.endpoint?.browseId?.isNotBlank() == true } else emptyList(),
                             selectedChip = shownChip,
                             onSelected = viewModel::toggleChip,
                             scrollState = filterScrollState,
                             sideInset = sideInset,
-                            onOpenDjConsole = { navController.navigate("dj_console") },
-                            onOpenAiDjSet = { navController.navigate("ai_dj_set") },
+                            onOpenDjConsole = if (remixConsoleEnabled) { { navController.navigate("dj_console") } } else null,
+                            onOpenAiDjSet = if (remixConsoleEnabled) { { navController.navigate("ai_dj_set") } } else null,
                             modifier = Modifier.animateItem(),
                         )
                     }

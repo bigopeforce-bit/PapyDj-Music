@@ -679,6 +679,8 @@ val PlayerLayoutOrderKey = stringPreferencesKey("playerLayoutOrder")
 val PlayerLayoutHiddenSlotsKey = stringPreferencesKey("playerLayoutHiddenSlots")
 val AutoDjMixingEnabledKey = booleanPreferencesKey("autoDjMixingEnabled")
 val HookFirstTrimEnabledKey = booleanPreferencesKey("hookFirstTrimEnabled")
+val RemixConsoleEnabledKey = booleanPreferencesKey("remixConsoleEnabled")
+val HookWindowSecondsKey = intPreferencesKey("hookWindowSeconds")
 
 /** Corner radius (dp) for the app's floating bottom sheets (menus, dialogs). */
 val SheetCornerRadiusKey = floatPreferencesKey("sheetCornerRadius")

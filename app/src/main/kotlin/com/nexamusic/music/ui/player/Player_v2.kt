@@ -859,7 +859,8 @@ private fun PlayerV2Content(
                 val partyViewModel: com.nexamusic.music.viewmodels.JamViewModel = androidx.hilt.navigation.compose.hiltViewModel()
                 val party by partyViewModel.session.collectAsStateWithLifecycle()
                 party?.let { PartyChip(it.code, it.members.size, adaptivePrimary) { state.collapseSoft(); navController.navigate("listen_together/party") } }
-                if (playerState == PlayerInternalState.COVER) {
+                val remixConsoleEnabled by rememberPreference(com.nexamusic.music.constants.RemixConsoleEnabledKey, true)
+                if (playerState == PlayerInternalState.COVER && remixConsoleEnabled) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier

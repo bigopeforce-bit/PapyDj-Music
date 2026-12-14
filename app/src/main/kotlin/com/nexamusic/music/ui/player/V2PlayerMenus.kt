@@ -141,8 +141,10 @@ fun V2OptionsMenu(
                 IosMenuItem(stringResource(R.string.v2_menu_view_credits), icon = glyph(SfSymbols.Monochrome.SFInfoCircle), onClick = onViewCredits),
                 IosMenuItem(stringResource(R.string.v2_menu_share_lyrics), icon = glyph(SfSymbols.Monochrome.SFQuoteBubble), onClick = onShareLyrics),
             )),
-            IosMenuSection(listOf(
-                IosMenuItem("DJ Remix Console", icon = symbolGlyph(com.nexamusic.music.ui.component.sf("slider.horizontal.3")), onClick = { onDismiss(); onOpenDjConsole() }),
+            IosMenuSection(listOfNotNull(
+                if (com.nexamusic.music.utils.rememberPreference(com.nexamusic.music.constants.RemixConsoleEnabledKey, true).value) {
+                    IosMenuItem("DJ Remix Console", icon = symbolGlyph(com.nexamusic.music.ui.component.sf("slider.horizontal.3")), onClick = { onDismiss(); onOpenDjConsole() })
+                } else null,
                 IosMenuItem(stringResource(R.string.sleep_timer), icon = symbolGlyph(com.nexamusic.music.ui.component.sf("moon.zzz.fill")), onClick = { onDismiss(); onOpenSleepTimer() }),
                 IosMenuItem(stringResource(R.string.audio_devices), icon = symbolGlyph(com.nexamusic.music.ui.component.sf("airplayaudio")), onClick = { onDismiss(); onOpenAudioDevices() }),
             )),

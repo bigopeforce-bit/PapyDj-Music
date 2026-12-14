@@ -45,15 +45,7 @@ class DjMixTapeRecorder {
 
     fun startRecording(context: Context): Boolean = synchronized(lock) {
         if (_isRecording.value) return@synchronized true
-        val dir = runCatching {
-            File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-                "PikaDJ Mixes"
-            ).apply { mkdirs() }.takeIf { it.exists() && it.canWrite() }
-        }.getOrNull() ?: File(
-            context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir,
-            "PikaDJ Mixes"
-        ).apply { mkdirs() }
+        val dir = resolveMixDir(context)
 
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val file = File(dir, "PikaDJ_Mix_$stamp.wav")
@@ -70,6 +62,29 @@ class DjMixTapeRecorder {
             false
         }
     }
+
+    fun listRecordedMixes(context: Context): List<File> =
+        resolveMixDir(context)
+            .listFiles { file -> file.isFile && file.extension.equals("wav", ignoreCase = true) && file.length() > 44L }
+            ?.sortedByDescending { it.lastModified() }
+            ?: emptyList()
+
+    fun deleteMix(path: String): Boolean = runCatching {
+        val f = File(path)
+        if (_lastSavedPath.value == path) _lastSavedPath.value = null
+        f.exists() && f.delete()
+    }.getOrDefault(false)
+
+    private fun resolveMixDir(context: Context): File =
+        runCatching {
+            File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+                "PikaDJ Mixes"
+            ).apply { mkdirs() }.takeIf { it.exists() && it.canWrite() }
+        }.getOrNull() ?: File(
+            context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir,
+            "PikaDJ Mixes"
+        ).apply { mkdirs() }
 
     internal fun onPcmChunk(source: Any, pcm: ByteArray, rate: Int, channels: Int) {
         if (!_isRecording.value || activeProcessor !== source) return
