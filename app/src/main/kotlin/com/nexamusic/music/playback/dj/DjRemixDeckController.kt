@@ -1,0 +1,595 @@
+package com.nexamusic.music.playback.dj
+
+import android.content.Context
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import com.nexamusic.music.eq.audio.CustomEqualizerAudioProcessor
+import com.nexamusic.music.eq.data.FilterType
+import com.nexamusic.music.eq.data.ParametricEQ
+import com.nexamusic.music.eq.data.ParametricEQBand
+import com.nexamusic.music.extensions.metadata
+import com.nexamusic.music.playback.audio.DelayType
+import com.nexamusic.music.playback.audio.DjFilterAudioProcessor
+import com.nexamusic.music.playback.audio.DjMixRecorderAudioProcessor
+import com.nexamusic.music.playback.audio.DjMixTapeRecorder
+import com.nexamusic.music.playback.audio.ReverbType
+import com.nexamusic.music.playback.smart.TrackAnalysis as SmartTrackAnalysis
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+enum class DeckId { A, B }
+
+enum class DjEffectType { REVERB, DELAY, ECHO_FREEZE, TAPE_STOP }
+
+data class HotCuePoint(
+    val slot: Int,
+    val positionMs: Long,
+    val label: String,
+    val isAutoHook: Boolean = false,
+)
+
+data class DeckUiState(
+    val id: DeckId,
+    val mediaId: String? = null,
+    val title: String = "No Track Loaded",
+    val artist: String = "Load from queue or Up Next",
+    val artworkUrl: String? = null,
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val bpm: Float = 0f,
+    val anchorBeatMs: Float = 0f,
+    val camelotKey: String? = null,
+    val tempoRatio: Float = 1.0f,
+    val eqLowDb: Float = 0f,
+    val eqMidDb: Float = 0f,
+    val eqHighDb: Float = 0f,
+    val filterPosition: Float = 0f,
+    val volume: Float = 1f,
+    val loopActive: Boolean = false,
+    val loopBeats: Float = 4f,
+    val loopStartMs: Long = 0L,
+    val loopEndMs: Long = 0L,
+    val hotCues: List<HotCuePoint?> = List(4) { null },
+    val activeEffects: Set<DjEffectType> = emptySet(),
+    val waveform: List<Float> = emptyList(),
+)
+
+data class DjConsoleState(
+    val activeDeck: DeckId = DeckId.A,
+    val crossfader: Float = -1f,
+    val deckA: DeckUiState = DeckUiState(DeckId.A),
+    val deckB: DeckUiState = DeckUiState(DeckId.B),
+    val isRecording: Boolean = false,
+    val recordedMs: Long = 0L,
+    val lastSavedMixPath: String? = null,
+)
+
+/**
+ * Coordinates dual-deck DJ Remix controls (Deck A / Deck B), live waveforms,
+ * beat-quantized loops, hot cues, 3-band EQ, sweep filter, live FX, and WAV recording
+ * over PikaMusic's dual [ExoPlayer] + [DjEngine] audio pipeline.
+ */
+@UnstableApi
+class DjRemixDeckController(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val djEngine: DjEngine,
+    private val mixRecorder: DjMixTapeRecorder,
+    private val primaryPlayer: () -> ExoPlayer,
+    private val standbyPlayerIfCreated: () -> ExoPlayer?,
+    private val ensureStandbyPlayer: () -> ExoPlayer,
+    private val equalizerFor: (Player) -> CustomEqualizerAudioProcessor?,
+    private val smartAnalysisFor: (String) -> SmartTrackAnalysis?,
+    private val recorderFor: (Player) -> DjMixRecorderAudioProcessor?,
+) {
+    private val _state = MutableStateFlow(DjConsoleState())
+    val state: StateFlow<DjConsoleState> = _state.asStateFlow()
+
+    private val hotCueStore = HashMap<String, MutableList<HotCuePoint?>>()
+    private val tapeStopJobs = HashMap<DeckId, Job>()
+    private var pollJob: Job? = null
+    private var crossfaderEngaged = false
+
+    fun setConsoleOpen(open: Boolean) {
+        if (open) {
+            ensureStandbyHasNextTrack()
+            startPolling()
+            syncSnapshot()
+        } else {
+            stopPolling()
+            if (crossfaderEngaged && (standbyPlayerIfCreated()?.isPlaying != true)) {
+                primaryPlayer().volume = 1f
+                crossfaderEngaged = false
+            }
+        }
+    }
+
+    private fun startPolling() {
+        if (pollJob?.isActive == true) return
+        pollJob = scope.launch {
+            while (isActive) {
+                enforceLoops()
+                syncSnapshot()
+                delay(50L)
+            }
+        }
+    }
+
+    private fun stopPolling() {
+        pollJob?.cancel()
+        pollJob = null
+    }
+
+    private fun playerFor(deckId: DeckId): ExoPlayer? =
+        when (deckId) {
+            DeckId.A -> primaryPlayer()
+            DeckId.B -> standbyPlayerIfCreated()
+        }
+
+    private fun getOrCreatePlayer(deckId: DeckId): ExoPlayer =
+        when (deckId) {
+            DeckId.A -> primaryPlayer()
+            DeckId.B -> ensureStandbyPlayer()
+        }
+
+    fun togglePlayPause(deckId: DeckId) {
+        val player = getOrCreatePlayer(deckId)
+        if (deckId == DeckId.B && player.mediaItemCount == 0) {
+            ensureStandbyHasNextTrack()
+        }
+        if (player.isPlaying) {
+            player.pause()
+        } else {
+            if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
+                player.prepare()
+            }
+            player.playWhenReady = true
+            player.play()
+            if (deckId == DeckId.B && _state.value.crossfader <= -0.95f) {
+                setCrossfader(0f)
+            }
+        }
+        syncSnapshot()
+    }
+
+    fun seekBy(deckId: DeckId, deltaMs: Long) {
+        val player = playerFor(deckId) ?: return
+        val dur = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+        val target = (player.currentPosition + deltaMs).coerceIn(0L, dur)
+        player.seekTo(target)
+        syncSnapshot()
+    }
+
+    fun seekToFraction(deckId: DeckId, fraction: Float) {
+        val player = playerFor(deckId) ?: return
+        val dur = player.duration.takeIf { it > 0 } ?: return
+        player.seekTo((dur * fraction.coerceIn(0f, 1f)).toLong())
+        syncSnapshot()
+    }
+
+    fun ensureStandbyHasNextTrack() {
+        val primary = primaryPlayer()
+        val nextIndex = if (primary.hasNextMediaItem()) {
+            primary.nextMediaItemIndex
+        } else if (primary.mediaItemCount > 1) {
+            (primary.currentMediaItemIndex + 1) % primary.mediaItemCount
+        } else {
+            -1
+        }
+        if (nextIndex < 0) return
+        val item = primary.getMediaItemAt(nextIndex)
+        val standby = ensureStandbyPlayer()
+        if (standby.currentMediaItem?.mediaId != item.mediaId) {
+            loadItemIntoPlayer(standby, item)
+        }
+    }
+
+    fun loadNextFromQueue(deckId: DeckId) {
+        val primary = primaryPlayer()
+        if (primary.mediaItemCount == 0) return
+        val currentDeckMediaId = _state.value.deck(deckId).mediaId
+        var nextIdx = if (deckId == DeckId.A) primary.nextMediaItemIndex else -1
+        if (nextIdx < 0) {
+            val idx = (0 until primary.mediaItemCount).indexOfFirst {
+                primary.getMediaItemAt(it).mediaId == currentDeckMediaId
+            }
+            nextIdx = if (idx >= 0) (idx + 1) % primary.mediaItemCount else 0
+        }
+        val item = primary.getMediaItemAt(nextIdx)
+        val target = getOrCreatePlayer(deckId)
+        if (deckId == DeckId.A) {
+            primary.seekTo(nextIdx, 0L)
+        } else {
+            loadItemIntoPlayer(target, item)
+        }
+        syncSnapshot()
+    }
+
+    private fun loadItemIntoPlayer(player: ExoPlayer, item: MediaItem) {
+        player.setMediaItem(item)
+        player.prepare()
+        player.playWhenReady = false
+        player.pause()
+        djEngine.onTrackChanged(player, item.mediaId)
+    }
+
+    fun setCrossfader(value: Float) {
+        val clamped = value.coerceIn(-1f, 1f)
+        crossfaderEngaged = true
+        val t = ((clamped + 1f) * 0.5f).coerceIn(0f, 1f)
+        val gainA = cos(t * PI / 2.0).toFloat()
+        val gainB = sin(t * PI / 2.0).toFloat()
+
+        val deckAPlayer = primaryPlayer()
+        val deckBPlayer = standbyPlayerIfCreated()
+        deckAPlayer.volume = gainA
+        deckBPlayer?.volume = gainB
+
+        val dominantPlayer = if (gainB > gainA && deckBPlayer?.isPlaying == true) deckBPlayer else deckAPlayer
+        recorderFor(dominantPlayer)?.let { mixRecorder.activeProcessor = it }
+
+        _state.update {
+            it.copy(
+                crossfader = clamped,
+                activeDeck = if (clamped >= 0f) DeckId.B else DeckId.A,
+                deckA = it.deckA.copy(volume = gainA),
+                deckB = it.deckB.copy(volume = gainB),
+            )
+        }
+    }
+
+    fun setTempo(deckId: DeckId, ratio: Float) {
+        val clamped = ratio.coerceIn(0.85f, 1.15f)
+        playerFor(deckId)?.let { p ->
+            p.playbackParameters = PlaybackParameters(clamped, 1f)
+        }
+        updateDeckState(deckId) { it.copy(tempoRatio = clamped) }
+    }
+
+    fun syncBpm(deckId: DeckId) {
+        val otherId = if (deckId == DeckId.A) DeckId.B else DeckId.A
+        val myState = _state.value.deck(deckId)
+        val otherState = _state.value.deck(otherId)
+        if (myState.bpm <= 0f || otherState.bpm <= 0f) return
+        val targetEffectiveBpm = otherState.bpm * otherState.tempoRatio
+        val newRatio = (targetEffectiveBpm / myState.bpm).coerceIn(0.85f, 1.15f)
+        setTempo(deckId, newRatio)
+    }
+
+    fun setEq(deckId: DeckId, lowDb: Float, midDb: Float, highDb: Float) {
+        val l = lowDb.coerceIn(-12f, 6f)
+        val m = midDb.coerceIn(-12f, 6f)
+        val h = highDb.coerceIn(-12f, 6f)
+        updateDeckState(deckId) {
+            it.copy(eqLowDb = l, eqMidDb = m, eqHighDb = h)
+        }
+        val player = getOrCreatePlayer(deckId)
+        equalizerFor(player)?.applyProfile(
+            ParametricEQ(
+                preamp = 0.0,
+                bands = listOf(
+                    ParametricEQBand(frequency = 120.0, gain = l.toDouble(), q = 0.707, filterType = FilterType.LSC, enabled = true),
+                    ParametricEQBand(frequency = 1000.0, gain = m.toDouble(), q = 1.0, filterType = FilterType.PK, enabled = true),
+                    ParametricEQBand(frequency = 8500.0, gain = h.toDouble(), q = 0.707, filterType = FilterType.HSC, enabled = true),
+                ),
+            ),
+        )
+    }
+
+    fun setFilter(deckId: DeckId, position: Float) {
+        val pos = position.coerceIn(-1f, 1f)
+        updateDeckState(deckId) { it.copy(filterPosition = pos) }
+        val player = getOrCreatePlayer(deckId)
+        val filter = djEngine.filterFor(player) ?: return
+        if (abs(pos) < 0.04f) {
+            filter.open()
+        } else if (pos < 0f) {
+            val depth = -pos
+            filter.highPassHz = DjFilterAudioProcessor.OPEN_HIGH_PASS_HZ
+            filter.lowPassHz = exp(ln(18000.0) + (ln(220.0) - ln(18000.0)) * depth).toFloat()
+            filter.snapToTargets()
+        } else {
+            val depth = pos
+            filter.lowPassHz = DjFilterAudioProcessor.OPEN_LOW_PASS_HZ
+            filter.highPassHz = exp(ln(35.0) + (ln(4200.0) - ln(35.0)) * depth).toFloat()
+            filter.snapToTargets()
+        }
+    }
+
+    fun toggleEffect(deckId: DeckId, effect: DjEffectType) {
+        val player = getOrCreatePlayer(deckId)
+        val current = _state.value.deck(deckId).activeEffects
+        val enabling = effect !in current
+        val updated = if (enabling) current + effect else current - effect
+
+        when (effect) {
+            DjEffectType.REVERB -> {
+                val ambience = djEngine.ambienceFor(player)
+                if (enabling) {
+                    ambience?.reverbType = ReverbType.HALL
+                    ambience?.wetMix = 0.42f
+                } else {
+                    ambience?.stop()
+                }
+            }
+            DjEffectType.DELAY -> {
+                val delayProc = djEngine.delayFor(player)
+                val keepFreeze = DjEffectType.ECHO_FREEZE in updated
+                if (enabling) {
+                    delayProc?.delayType = DelayType.PING_PONG
+                    delayProc?.frozen = keepFreeze
+                    delayProc?.dryLevel = if (keepFreeze) 0f else 1f
+                    delayProc?.wetMix = 0.40f
+                } else if (!keepFreeze) {
+                    delayProc?.frozen = false
+                    delayProc?.dryLevel = 1f
+                    delayProc?.wetMix = 0f
+                }
+            }
+            DjEffectType.ECHO_FREEZE -> {
+                val delayProc = djEngine.delayFor(player)
+                if (enabling) {
+                    delayProc?.delayType = DelayType.TAPE_ECHO
+                    delayProc?.wetMix = 0.80f
+                    delayProc?.frozen = true
+                    delayProc?.dryLevel = 0f
+                } else {
+                    delayProc?.frozen = false
+                    delayProc?.dryLevel = 1f
+                    delayProc?.wetMix = if (DjEffectType.DELAY in updated) 0.40f else 0f
+                }
+            }
+            DjEffectType.TAPE_STOP -> {
+                tapeStopJobs.remove(deckId)?.cancel()
+                if (enabling) {
+                    val baseSpeed = _state.value.deck(deckId).tempoRatio
+                    tapeStopJobs[deckId] = scope.launch {
+                        val steps = 12
+                        for (step in 1..steps) {
+                            val spd = (baseSpeed * (1f - (step / steps.toFloat()) * 0.85f)).coerceAtLeast(0.12f)
+                            player.playbackParameters = PlaybackParameters(spd, spd)
+                            delay(42L)
+                        }
+                        player.pause()
+                        player.playbackParameters = PlaybackParameters(baseSpeed, 1f)
+                        updateDeckState(deckId) { it.copy(activeEffects = it.activeEffects - DjEffectType.TAPE_STOP) }
+                    }
+                } else {
+                    val baseSpeed = _state.value.deck(deckId).tempoRatio
+                    player.playbackParameters = PlaybackParameters(baseSpeed, 1f)
+                    if (!player.isPlaying) player.play()
+                }
+            }
+        }
+        updateDeckState(deckId) { it.copy(activeEffects = updated) }
+    }
+
+    fun toggleLoop(deckId: DeckId, beats: Float) {
+        val currentDeck = _state.value.deck(deckId)
+        if (currentDeck.loopActive && abs(currentDeck.loopBeats - beats) < 0.01f) {
+            exitLoop(deckId)
+            return
+        }
+        val player = getOrCreatePlayer(deckId)
+        val effBpm = (currentDeck.bpm.takeIf { it > 20f } ?: 120f) * currentDeck.tempoRatio
+        val loopMs = ((60_000.0 / effBpm) * beats).toLong().coerceIn(220L, 16_000L)
+        val startMs = max(0L, player.currentPosition)
+        val dur = player.duration.takeIf { it > 0L }
+        val endMs = if (dur != null) minOf(dur - 50L, startMs + loopMs) else startMs + loopMs
+        updateDeckState(deckId) {
+            it.copy(
+                loopActive = endMs > startMs + 150L,
+                loopBeats = beats,
+                loopStartMs = startMs,
+                loopEndMs = max(startMs + 200L, endMs),
+            )
+        }
+    }
+
+    fun exitLoop(deckId: DeckId) {
+        updateDeckState(deckId) { it.copy(loopActive = false) }
+    }
+
+    fun triggerOrSetHotCue(deckId: DeckId, slot: Int) {
+        if (slot !in 0..3) return
+        val player = getOrCreatePlayer(deckId)
+        val mediaId = player.currentMediaItem?.mediaId ?: return
+        val list = hotCuesFor(mediaId)
+        val existing = list[slot]
+        if (existing != null) {
+            player.seekTo(existing.positionMs)
+            if (!player.isPlaying) {
+                if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                player.play()
+            }
+        } else {
+            val label = "CUE ${slot + 1}"
+            list[slot] = HotCuePoint(slot = slot, positionMs = max(0L, player.currentPosition), label = label)
+            updateDeckState(deckId) { it.copy(hotCues = list.toList()) }
+        }
+    }
+
+    fun clearHotCue(deckId: DeckId, slot: Int) {
+        if (slot !in 0..3) return
+        val mediaId = _state.value.deck(deckId).mediaId ?: return
+        val list = hotCuesFor(mediaId)
+        list[slot] = null
+        updateDeckState(deckId) { it.copy(hotCues = list.toList()) }
+    }
+
+    fun toggleRecording(): Boolean {
+        return if (mixRecorder.isRecording.value) {
+            mixRecorder.stopRecording()
+            syncSnapshot()
+            false
+        } else {
+            val activePlayer = if (_state.value.crossfader > 0.25f && standbyPlayerIfCreated()?.isPlaying == true) {
+                standbyPlayerIfCreated() ?: primaryPlayer()
+            } else {
+                primaryPlayer()
+            }
+            recorderFor(activePlayer)?.let { mixRecorder.activeProcessor = it }
+            val started = mixRecorder.startRecording(context)
+            syncSnapshot()
+            started
+        }
+    }
+
+    private fun enforceLoops() {
+        checkLoopFor(DeckId.A, _state.value.deckA, primaryPlayer())
+        standbyPlayerIfCreated()?.let { checkLoopFor(DeckId.B, _state.value.deckB, it) }
+    }
+
+    private fun checkLoopFor(deckId: DeckId, deck: DeckUiState, player: ExoPlayer) {
+        if (!deck.loopActive || !player.isPlaying) return
+        if (deck.mediaId != player.currentMediaItem?.mediaId) {
+            exitLoop(deckId)
+            return
+        }
+        if (player.currentPosition >= deck.loopEndMs) {
+            player.seekTo(deck.loopStartMs)
+        }
+    }
+
+    private fun syncSnapshot() {
+        val pA = primaryPlayer()
+        val pB = standbyPlayerIfCreated()
+        _state.update { current ->
+            current.copy(
+                deckA = snapshotDeck(current.deckA, pA),
+                deckB = if (pB != null) snapshotDeck(current.deckB, pB) else current.deckB.copy(isPlaying = false),
+                isRecording = mixRecorder.isRecording.value,
+                recordedMs = mixRecorder.recordedMs.value,
+                lastSavedMixPath = mixRecorder.lastSavedPath.value,
+            )
+        }
+    }
+
+    private fun snapshotDeck(prev: DeckUiState, player: ExoPlayer): DeckUiState {
+        val item = player.currentMediaItem
+        val meta = item?.metadata
+        val mediaId = item?.mediaId
+        val changedTrack = mediaId != null && mediaId != prev.mediaId
+
+        val djAnalysis = mediaId?.let(djEngine::analysisFor)
+        val smartAnalysis = mediaId?.let(smartAnalysisFor)
+        val bpm = djAnalysis?.grid?.bpm?.takeIf { it > 0f }
+            ?: smartAnalysis?.bpm?.toFloat()?.takeIf { it > 0f }
+            ?: if (changedTrack) 0f else prev.bpm
+        val anchorMs = djAnalysis?.grid?.anchorBeatMs
+            ?: smartAnalysis?.firstBeat?.times(1000.0)?.toFloat()
+            ?: if (changedTrack) 0f else prev.anchorBeatMs
+        val camelot = djAnalysis?.key?.takeIf { it.confidence >= MusicalKey.MIN_USABLE_CONFIDENCE }?.camelot
+            ?: smartAnalysis?.key?.takeIf { it.isNotBlank() }
+            ?: if (changedTrack) null else prev.camelotKey
+
+        val cues = if (mediaId != null) hotCuesFor(mediaId, djAnalysis, smartAnalysis).toList() else List(4) { null }
+        val waveform = buildWaveform(mediaId, djAnalysis, smartAnalysis, prev.waveform, changedTrack)
+
+        return prev.copy(
+            mediaId = mediaId,
+            title = meta?.title ?: item?.mediaMetadata?.title?.toString() ?: "No Track Loaded",
+            artist = meta?.artists?.joinToString(", ") { it.name }
+                ?: item?.mediaMetadata?.artist?.toString()
+                ?: "Load from queue or Up Next",
+            artworkUrl = meta?.thumbnailUrl ?: item?.mediaMetadata?.artworkUri?.toString(),
+            isPlaying = player.isPlaying,
+            positionMs = max(0L, player.currentPosition),
+            durationMs = max(0L, player.duration),
+            bpm = bpm,
+            anchorBeatMs = anchorMs,
+            camelotKey = camelot,
+            loopActive = if (changedTrack) false else prev.loopActive,
+            hotCues = cues,
+            waveform = waveform,
+        )
+    }
+
+    private fun hotCuesFor(
+        mediaId: String,
+        djAnalysis: TrackAnalysis? = djEngine.analysisFor(mediaId),
+        smartAnalysis: SmartTrackAnalysis? = smartAnalysisFor(mediaId),
+    ): MutableList<HotCuePoint?> {
+        return hotCueStore.getOrPut(mediaId) {
+            val list = MutableList<HotCuePoint?>(4) { null }
+            val hookMs = when {
+                smartAnalysis != null && smartAnalysis.mixInTime > 1.0 -> (smartAnalysis.mixInTime * 1000.0).toLong()
+                djAnalysis != null && djAnalysis.energyProfile.isNotEmpty() -> {
+                    val riseSec = EnergyProfile.introRiseSecond(djAnalysis.energyProfile)
+                    if (riseSec > 0) riseSec * 1000L else 0L
+                }
+                else -> 0L
+            }
+            if (hookMs > 0L) {
+                list[0] = HotCuePoint(slot = 0, positionMs = hookMs, label = "HOOK", isAutoHook = true)
+            }
+            list
+        }
+    }
+
+    private fun buildWaveform(
+        mediaId: String?,
+        djAnalysis: TrackAnalysis?,
+        smartAnalysis: SmartTrackAnalysis?,
+        previous: List<Float>,
+        changedTrack: Boolean,
+    ): List<Float> {
+        val bars = 72
+        val profile = djAnalysis?.energyProfile
+        if (profile != null && profile.size >= 8) {
+            return List(bars) { i ->
+                val idx = ((i.toFloat() / bars) * profile.size).toInt().coerceIn(0, profile.lastIndex)
+                val v = (profile[idx].toInt() and 0xFF) / 255f
+                (0.14f + v * 0.86f).coerceIn(0.14f, 1f)
+            }
+        }
+        val curve = smartAnalysis?.energyCurve
+        if (curve != null && curve.size >= 8) {
+            val maxE = curve.maxOf { it.energy }.takeIf { it > 0.0 } ?: 1.0
+            return List(bars) { i ->
+                val idx = ((i.toFloat() / bars) * curve.size).toInt().coerceIn(0, curve.lastIndex)
+                val v = (curve[idx].energy / maxE).toFloat()
+                (0.14f + v * 0.86f).coerceIn(0.14f, 1f)
+            }
+        }
+        if (!changedTrack && previous.size == bars) return previous
+        if (mediaId == null) return List(bars) { 0.16f }
+        var seed = mediaId.hashCode().toLong() and 0xFFFFFFFFL
+        return List(bars) { idx ->
+            seed = (seed * 1664525L + 1013904223L) and 0xFFFFFFFFL
+            val rand = ((seed ushr 16) and 0xFF).toFloat() / 255f
+            val phraseEnv = 0.45f + 0.45f * sin(idx * 0.24f) * sin(idx * 0.24f)
+            (0.18f + 0.72f * phraseEnv * (0.45f + 0.55f * rand)).coerceIn(0.18f, 0.96f)
+        }
+    }
+
+    private fun updateDeckState(deckId: DeckId, transform: (DeckUiState) -> DeckUiState) {
+        _state.update {
+            when (deckId) {
+                DeckId.A -> it.copy(deckA = transform(it.deckA))
+                DeckId.B -> it.copy(deckB = transform(it.deckB))
+            }
+        }
+    }
+
+    private fun DjConsoleState.deck(deckId: DeckId): DeckUiState =
+        if (deckId == DeckId.A) deckA else deckB
+}

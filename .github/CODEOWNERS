@@ -1,0 +1,6 @@
+# Every change is reviewed by the maintainer. Add owners per area as the team grows.
+*                         @sauravverse1-ship-it
+
+# Release and CI changes
+/.github/                 @sauravverse1-ship-it
+/version.properties       @sauravverse1-ship-it
