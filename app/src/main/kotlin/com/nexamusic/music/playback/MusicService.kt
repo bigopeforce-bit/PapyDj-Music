@@ -1121,7 +1121,7 @@ class MusicService :
                 creative = autoMix && (prefs[CreativeTransitionsEnabledKey] ?: true),
                 hookTrim = autoMix && (prefs[HookFirstTrimEnabledKey] ?: true),
                 remixConsole = prefs[RemixConsoleEnabledKey] ?: true,
-                hookWindowSec = (prefs[HookWindowSecondsKey] ?: 45).coerceIn(0, 120),
+                hookWindowSec = (prefs[HookWindowSecondsKey] ?: 65).coerceIn(0, 120),
                 reverb = prefs[DjReverbTypeKey].toEnum(ReverbType.AUTO),
                 delay = prefs[DjDelayTypeKey].toEnum(DelayType.AUTO),
             )

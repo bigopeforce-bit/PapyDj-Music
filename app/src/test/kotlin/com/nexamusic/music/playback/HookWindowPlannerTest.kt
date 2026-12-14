@@ -103,13 +103,13 @@ class HookWindowPlannerTest {
     fun `computes full hook playback window without truncating early`() {
         val endMs = HookWindowPlanner.computeHookWindowEndMs(
             hookAnchorMs = 60_000L,
-            windowSeconds = 45,
+            windowSeconds = 65,
             bpm = 128.0,
             durationMs = 210_000L,
         )
         requireNotNull(endMs)
         val spanMs = endMs - 60_000L
-        assertTrue("Expected >= 37.5s window, got $spanMs", spanMs >= 37_500L)
+        assertTrue("Expected >= 62s window for 65s default, got $spanMs", spanMs >= 62_000L)
         assertTrue("Expected end before tail margin, got $endMs", endMs <= 204_000L)
     }
 }

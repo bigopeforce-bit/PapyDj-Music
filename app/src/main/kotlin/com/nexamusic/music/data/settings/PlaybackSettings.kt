@@ -10,7 +10,7 @@ object PlaybackSettings {
     val smartFadeEnabled = androidx.compose.runtime.mutableStateOf(true)
     val hookTrimEnabled = androidx.compose.runtime.mutableStateOf(true)
     val remixConsoleEnabled = androidx.compose.runtime.mutableStateOf(true)
-    val hookWindowSeconds = androidx.compose.runtime.mutableIntStateOf(45)
+    val hookWindowSeconds = androidx.compose.runtime.mutableIntStateOf(65)
     val nextDropCountdownSec = androidx.compose.runtime.mutableStateOf<Int?>(null)
     val djConsoleOpen = androidx.compose.runtime.mutableStateOf(false)
     val smartMixInProgress = androidx.compose.runtime.mutableStateOf(false)

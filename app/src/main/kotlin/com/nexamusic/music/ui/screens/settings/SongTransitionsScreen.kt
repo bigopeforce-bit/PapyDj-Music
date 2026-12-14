@@ -77,7 +77,7 @@ fun SongTransitionsScreen(navController: NavController) {
     val (creative, onCreativeChange) = rememberPreference(CreativeTransitionsEnabledKey, defaultValue = true)
     val (hookTrim, onHookTrimChange) = rememberPreference(HookFirstTrimEnabledKey, defaultValue = true)
     val (remixConsoleEnabled, onRemixConsoleEnabledChange) = rememberPreference(RemixConsoleEnabledKey, defaultValue = true)
-    val (hookWindowSec, onHookWindowSecChange) = rememberPreference(HookWindowSecondsKey, defaultValue = 45)
+    val (hookWindowSec, onHookWindowSecChange) = rememberPreference(HookWindowSecondsKey, defaultValue = 65)
     val (bitPerfect) = rememberPreference(BitPerfectKey, false)
     val (reverb, onReverbChange) = rememberEnumPreference(DjReverbTypeKey, ReverbType.AUTO)
     val (delay, onDelayChange) = rememberEnumPreference(DjDelayTypeKey, DelayType.AUTO)
@@ -252,19 +252,22 @@ fun SongTransitionsScreen(navController: NavController) {
                                 description = {
                                     Text(
                                         when (hookWindowSec) {
-                                            30 -> "30 seconds (Fast Party)"
-                                            45 -> "45 seconds (Default)"
-                                            60 -> "60 seconds (Extended)"
-                                            else -> "Full Song"
+                                            45 -> "45 seconds (Fast Party)"
+                                            65 -> "65 seconds (Default)"
+                                            85 -> "85 seconds (Extended)"
+                                            105 -> "105 seconds (Long Club Mix)"
+                                            0 -> "Full Song"
+                                            else -> "${hookWindowSec} seconds"
                                         }
                                     )
                                 },
                                 onClick = {
                                     val next = when (hookWindowSec) {
-                                        30 -> 45
-                                        45 -> 60
-                                        60 -> 0
-                                        else -> 30
+                                        45 -> 65
+                                        65 -> 85
+                                        85 -> 105
+                                        105 -> 0
+                                        else -> 45
                                     }
                                     onHookWindowSecChange(next)
                                 },

@@ -69,11 +69,19 @@ object HookWindowPlanner {
         if (bpm > 20.0 && bpm.isFinite()) {
             val phraseMs = (60_000.0 / bpm) * 16.0
             val minAcceptableSpanMs = minOf(
-                windowSeconds * 1000L,
-                maxOf(15_000L, (windowSeconds * 750L)),
+                targetEndMs - hookAnchorMs,
+                maxOf(15_000L, windowSeconds * 1000L - 3_000L),
             )
             val phrases = ((targetEndMs - hookAnchorMs) / phraseMs).roundToLong().coerceAtLeast(1L)
-            val snappedEndMs = (hookAnchorMs + (phrases * phraseMs).roundToLong()).coerceAtMost(maxEndMs)
+            val roundedEndMs = (hookAnchorMs + (phrases * phraseMs).roundToLong()).coerceAtMost(maxEndMs)
+            val ceilEndMs = (hookAnchorMs + ((phrases + 1L) * phraseMs).roundToLong()).coerceAtMost(maxEndMs)
+            val snappedEndMs = if (roundedEndMs - hookAnchorMs >= minAcceptableSpanMs) {
+                roundedEndMs
+            } else if (ceilEndMs <= (targetEndMs + 8_000L).coerceAtMost(maxEndMs)) {
+                ceilEndMs
+            } else {
+                targetEndMs
+            }
             if (snappedEndMs - hookAnchorMs >= minAcceptableSpanMs) {
                 return snappedEndMs
             }
