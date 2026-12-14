@@ -357,7 +357,7 @@ class CrossfadeController(
                         smart = true,
                         startAtMs = hookWindowEndMs,
                         cueTimeMs = nextHookCueMs,
-                        playbackRate = plan.incomingPlaybackRate.takeIf { it > 0.5f } ?: 1f,
+                        playbackRate = plan.incomingPlaybackRate.takeIf { it > 0.5 } ?: 1.0,
                         renderStyle = Render(
                             style = plan.transitionStyle,
                             bassSwap = true,
