@@ -70,7 +70,7 @@ jobs:
 
       - name: Run Hook & Transition Unit Tests
         run: |
-          ./gradlew testUniversalGmsReleaseUnitTest \
+          ./gradlew :app:testUniversalGmsDebugUnitTest \
             --tests "com.nexamusic.music.playback.HookWindowPlannerTest" \
             --tests "com.nexamusic.music.data.settings.TransitionWindowTest" \
             --tests "com.nexamusic.music.playback.smart.SectionEntryTest" \
