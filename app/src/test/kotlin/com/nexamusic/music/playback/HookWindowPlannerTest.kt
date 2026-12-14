@@ -28,6 +28,29 @@ class HookWindowPlannerTest {
     fun `prefers section energy step-up chorus over intro cues`() {
         val curve = (0..199).map { sec ->
             val energy = when {
+                sec < 64 -> 0.25
+                sec in 64..115 -> 0.95
+                else -> 0.55
+            }
+            EnergySample(sec.toDouble(), energy)
+        }
+        val analysis = TrackAnalysis(
+            status = TrackAnalysis.STATUS_READY,
+            duration = 200.0,
+            bpm = 120.0,
+            mixInTime = 14.0,
+            phraseBoundaries = (1..11).map { it * 16.0 },
+            energyCurve = curve,
+        )
+
+        val hookStartMs = HookWindowPlanner.resolveHookStartMs(analysis, 200_000L)
+        assertEquals(64_000L, hookStartMs)
+    }
+
+    @Test
+    fun `finds mid-phrase energy drop via peak energy chorus detector`() {
+        val curve = (0..199).map { sec ->
+            val energy = when {
                 sec < 56 -> 0.25
                 sec in 56..115 -> 0.95
                 else -> 0.55
@@ -44,7 +67,7 @@ class HookWindowPlannerTest {
         )
 
         val hookStartMs = HookWindowPlanner.resolveHookStartMs(analysis, 200_000L)
-        assertEquals(64_000L, hookStartMs)
+        assertEquals(56_000L, hookStartMs)
     }
 
     @Test
