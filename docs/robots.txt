@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sauravverse1-ship-it.github.io/PikaDJ/sitemap.xml

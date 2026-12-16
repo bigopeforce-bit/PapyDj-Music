@@ -1,8 +1,11 @@
 <div align="center">
   <img src="assets/pikadj-icon.png" width="220" alt="PikaDJ icon">
   <h1>PikaDJ</h1>
-  <p><strong>AI Auto-DJ Party Mixer &amp; Music Player — 100% PikaMusic Liquid Glass Design + InnerTube Backend + NAUX Party Mixing.</strong></p>
+  <p><strong>AI Auto-DJ Party Mixer &amp; Android Music Player by Saurav Verse — Hook-First Remix Playback, Beat-Matched Crossfades, Dual-Deck Console &amp; Liquid Glass UI.</strong></p>
   <p>
+    <a href="https://sauravverse1-ship-it.github.io/PikaDJ/">
+      <img src="https://img.shields.io/badge/Website-PikaDJ-38BDF8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="PikaDJ Website">
+    </a>
     <a href="https://github.com/sauravverse1-ship-it/PikaDJ/releases/latest">
       <img src="https://img.shields.io/github/v/release/sauravverse1-ship-it/PikaDJ?display_name=tag&style=for-the-badge&color=FA2D48&logo=android&logoColor=white" alt="Latest PikaDJ Release">
     </a>
@@ -18,7 +21,10 @@
   </p>
 </div>
 
-**PikaDJ** merges **PikaMusic**'s authentic Jetpack Compose + `hig/` Liquid Glass interface, `AppleColors`/`AppleTokens` theming, Media3 engine, and InnerTube music backend with **NAUX**-style autonomous Auto-DJ party mixing enabled out of the box.
+**PikaDJ** merges **[Pika Music](https://github.com/sauravverse1-ship-it/PikaMusic)**'s authentic Jetpack Compose + `hig/` Liquid Glass interface, `AppleColors`/`AppleTokens` theming, Media3 engine, and InnerTube music backend with autonomous Auto-DJ beat/key mixing, Hook-First playback, and a Dual-Deck DJ console.
+
+- **Official Website &amp; App Page:** [https://sauravverse1-ship-it.github.io/PikaDJ/](https://sauravverse1-ship-it.github.io/PikaDJ/)
+- **Companion Standard Player:** **[Pika Music](https://github.com/sauravverse1-ship-it/PikaMusic)** ([Website](https://sauravverse1-ship-it.github.io/PikaMusic/))
 
 ---
 
@@ -97,6 +103,12 @@ The **Downloads** badge at the top tracks the total number of release-asset down
 ```bash
 ./gradlew :app:assembleUniversalGmsRelease
 ```
+
+## Frequently Asked Questions
+
+- **How do I download PikaDJ APK for Android?** Open the [Latest Release](https://github.com/sauravverse1-ship-it/PikaDJ/releases/latest) or [sauravverse1-ship-it.github.io/PikaDJ](https://sauravverse1-ship-it.github.io/PikaDJ/) and download `pikadj-<version>.apk` (Android 8.0+ / API 26+).
+- **What is Hook-First Remix Playback in PikaDJ?** PikaDJ automatically skips slow intros into each song's high-energy hook/chorus for a selectable `45s`, `65s`, `85s`, `105s`, or `Full Song` duration, highlighted directly on every seekbar style with a live countdown badge.
+- **Can I switch back to normal full-song playback?** Yes — toggle **DJ Remix Mode** off in the DJ Console or **Settings -> Song Transitions** to resume normal full-track playback while keeping all DJ Console and AI DJ Set shortcuts accessible.
 
 ## License
 

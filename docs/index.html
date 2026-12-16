@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PikaDJ — AI Auto-DJ Party Mixer, Hook-First Playback &amp; Android Music Player</title>
+  <meta name="description" content="Download PikaDJ APK by Saurav Verse: free open-source Android AI Auto-DJ music player with beat-matched crossfade, Hook-First remix playback, dual-deck DJ console, stem separation, live FX, and Web Audio studio.">
+  <meta name="keywords" content="PikaDJ, Pika DJ, PikaDJ APK, Auto DJ Android app, AI DJ mixer Android, beatmatch music player, Hook playback DJ app, dual deck DJ Android, stem separation music player, PikaMusic, Saurav Verse">
+  <meta name="author" content="Saurav Verse">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://sauravverse1-ship-it.github.io/PikaDJ/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PikaDJ — AI Auto-DJ Party Mixer &amp; Dual-Deck Android Music Player">
+  <meta property="og:description" content="Automatic BPM &amp; Camelot key beat-matching, Hook-First chorus playback with highlighted seekbars, dual-deck DJ console, live FX, 8-pad sampler, and Liquid Glass UI.">
+  <meta property="og:url" content="https://sauravverse1-ship-it.github.io/PikaDJ/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/assets/pikadj-icon.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PikaDJ — AI Auto-DJ Party Mixer &amp; Android App">
+  <meta name="twitter:description" content="Download PikaDJ APK for Android: Hook-First Auto-DJ mixing, Dual-Deck console, stem isolation, and Liquid Glass UI.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/assets/pikadj-icon.png">
+
+  <link rel="icon" href="https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/assets/pikadj-icon.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "PikaDJ",
+    "alternateName": "Pika DJ",
+    "operatingSystem": "Android 8.0+",
+    "applicationCategory": "MusicApplication",
+    "softwareVersion": "1.0.0",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "url": "https://sauravverse1-ship-it.github.io/PikaDJ/",
+    "downloadUrl": "https://github.com/sauravverse1-ship-it/PikaDJ/releases/latest",
+    "screenshot": [
+      "https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/screenshots/HomeUI.png",
+      "https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/screenshots/AlbumUI.png",
+      "https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/screenshots/PlayingUI.png"
+    ],
+    "author": {
+      "@type": "Person",
+      "name": "Saurav Verse"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "description": "AI Auto-DJ Party Mixer and open-source Android music player built with Kotlin, Jetpack Compose, Media3, beat/key detection, Hook-First chorus playback, a dual-deck DJ remix console, stem isolation, live DSP FX, and a companion Web Audio studio."
+  }
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090b10;
+      --card: rgba(255, 255, 255, 0.06);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #fa2d48;
+      --cyan: #38bdf8;
+      --text: #f5f5f7;
+      --muted: #a1a1aa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #18233a 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    main { max-width: 980px; margin: 0 auto; padding: 48px 20px 72px; }
+    .hero { text-align: center; margin-bottom: 48px; }
+    .hero img.icon { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 20px 50px rgba(56,189,248,0.25); }
+    h1 { font-size: clamp(2rem, 5vw, 3.1rem); margin: 16px 0 10px; letter-spacing: -0.02em; }
+    .lead { max-width: 700px; margin: 0 auto 24px; color: var(--muted); font-size: 1.08rem; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .btn {
+      display: inline-block; padding: 12px 22px; border-radius: 999px;
+      text-decoration: none; font-weight: 600; font-size: 0.96rem;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 36px 0; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 20px; backdrop-filter: blur(18px);
+    }
+    .card h3 { margin: 0 0 8px; font-size: 1.1rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 32px 0; }
+    .shots img { width: 100%; border-radius: 16px; border: 1px solid var(--border); }
+    footer { margin-top: 48px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+    a { color: var(--cyan); }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <img class="icon" src="https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/assets/pikadj-icon.png" alt="PikaDJ Android icon">
+      <h1>PikaDJ</h1>
+      <p class="lead">AI Auto-DJ Party Mixer &amp; Android Music Player by <strong>Saurav Verse</strong> featuring BPM &amp; Camelot key beat-matching, Hook-First remix playback, a Dual-Deck Console, live FX, and Liquid Glass UI.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/sauravverse1-ship-it/PikaDJ/releases/latest">Download Latest PikaDJ APK</a>
+        <a class="btn btn-secondary" href="https://github.com/sauravverse1-ship-it/PikaDJ">View GitHub Repository</a>
+        <a class="btn btn-secondary" href="https://sauravverse1-ship-it.github.io/PikaMusic/">Pika Music Player</a>
+      </div>
+    </section>
+
+    <section class="grid" aria-label="Key Features">
+      <article class="card">
+        <h3>Auto-DJ Beat &amp; Key Mixing</h3>
+        <p>Analyzes BPM, downbeats, phrase boundaries, energy curves, and Camelot keys to deliver beat-matched crossfades and bass-swap EQ handoffs.</p>
+      </article>
+      <article class="card">
+        <h3>Hook-First Remix &amp; Seekbars</h3>
+        <p>Jumps straight to choruses and energy drops with selectable 45s, 65s, 85s, 105s, or Full Song windows and live highlighted seekbars.</p>
+      </article>
+      <article class="card">
+        <h3>Dual-Deck Console &amp; Live FX</h3>
+        <p>Deck A/B controls, vinyl jog scrubbing, stems/vocal isolation, 3-band EQ kills, Reverb/Delay/Echo Freeze/Tape Stop FX, 8-pad sampler, and M4A mix recording.</p>
+      </article>
+      <article class="card">
+        <h3>Liquid Glass &amp; Web Studio</h3>
+        <p>Full PikaMusic streaming, offline downloads, synced lyrics, Spotify import, Listen Together rooms, plus a companion React Web Audio DJ studio.</p>
+      </article>
+    </section>
+
+    <section class="shots" aria-label="App Screenshots">
+      <img src="https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/screenshots/HomeUI.png" alt="PikaDJ Home Screen">
+      <img src="https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/screenshots/AlbumUI.png" alt="PikaDJ Album Screen">
+      <img src="https://raw.githubusercontent.com/sauravverse1-ship-it/PikaDJ/main/screenshots/PlayingUI.png" alt="PikaDJ Now Playing Screen">
+    </section>
+
+    <footer>
+      <p>Licensed under GPL-3.0 · Built on <a href="https://github.com/sauravverse1-ship-it/PikaMusic">Pika Music</a> by <a href="https://github.com/sauravverse1-ship-it/PikaDJ">Saurav Verse</a>.</p>
+    </footer>
+  </main>
+</body>
+</html>
