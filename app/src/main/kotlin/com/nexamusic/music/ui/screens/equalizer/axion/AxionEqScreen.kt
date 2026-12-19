@@ -45,6 +45,9 @@ import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import com.nexamusic.music.ui.component.ScreenPage
 import com.nexamusic.music.constants.BitPerfectKey
 import com.nexamusic.music.constants.SpatialAudioKey
+import com.nexamusic.music.constants.AudioEffectStyleKey
+import com.nexamusic.music.constants.AudioEffectEightDSpeedKey
+import com.nexamusic.music.playback.audio.AudioEffectStyle
 import com.nexamusic.music.utils.rememberPreference
 import com.nexamusic.music.eq.data.ParametricEQBand
 import androidx.compose.foundation.text.KeyboardOptions
@@ -69,6 +72,9 @@ fun AxionEqScreen(
     val preamp by viewModel.preamp.collectAsStateWithLifecycle()
     val (spatialAudio, onSpatialAudioChange) = rememberPreference(SpatialAudioKey, false)
     val (bitPerfect) = rememberPreference(BitPerfectKey, false)
+    val (effectStyleId, onEffectStyleIdChange) = rememberPreference(AudioEffectStyleKey, AudioEffectStyle.NONE.id)
+    val (eightDSpeed, onEightDSpeedChange) = rememberPreference(AudioEffectEightDSpeedKey, 1.0f)
+    val activeEffectStyle = remember(effectStyleId) { AudioEffectStyle.fromId(effectStyleId) }
     val isImporting by viewModel.isImporting.collectAsStateWithLifecycle()
     val importSucceeded by viewModel.importSucceeded.collectAsStateWithLifecycle()
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -127,6 +133,89 @@ fun AxionEqScreen(
                     )
                 )
             )
+
+            // Sound Effects (8D Audio, Slowed + Reverb, Radio Style, Concert Hall, Nightcore, Underwater)
+            Surface(
+                shape = AbsoluteSmoothCornerShape(20.dp, 60),
+                color = AppTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Audio Effects",
+                                style = AppTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = if (bitPerfect) "Disabled while Bit-Perfect mode is active" else activeEffectStyle.subtitle,
+                                style = AppTheme.typography.bodySmall,
+                                color = AppTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (activeEffectStyle != AudioEffectStyle.NONE && !bitPerfect) {
+                            FilterChip(
+                                selected = true,
+                                onClick = { onEffectStyleIdChange(AudioEffectStyle.NONE.id) },
+                                label = { Text("Reset") },
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AudioEffectStyle.entries.forEach { effect ->
+                            val isSelected = activeEffectStyle == effect && !bitPerfect
+                            FilterChip(
+                                selected = isSelected,
+                                enabled = !bitPerfect,
+                                onClick = {
+                                    val next = if (isSelected && effect != AudioEffectStyle.NONE) AudioEffectStyle.NONE else effect
+                                    onEffectStyleIdChange(next.id)
+                                },
+                                label = { Text(effect.title) },
+                            )
+                        }
+                    }
+
+                    if (activeEffectStyle == AudioEffectStyle.EIGHT_D && !bitPerfect) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "8D Rotation Speed",
+                                    style = AppTheme.typography.labelMedium,
+                                    color = AppTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = String.format("%.1fx", eightDSpeed),
+                                    style = AppTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Slider(
+                                value = eightDSpeed,
+                                onValueChange = { onEightDSpeedChange(it) },
+                                valueRange = 0.5f..2.5f,
+                            )
+                        }
+                    }
+                }
+            }
 
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),

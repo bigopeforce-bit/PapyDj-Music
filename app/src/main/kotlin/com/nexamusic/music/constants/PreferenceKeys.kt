@@ -201,6 +201,12 @@ val BitPerfectKey = booleanPreferencesKey("bitPerfect")
  *  Bit Perfect is on — it rewrites every sample, same as the EQ. */
 val SpatialAudioKey = booleanPreferencesKey("spatialAudio")
 
+/** Active equalizer audio effect preset (NONE, EIGHT_D, SLOWED_REVERB, RADIO, CONCERT_HALL, NIGHTCORE, UNDERWATER). */
+val AudioEffectStyleKey = stringPreferencesKey("audioEffectStyle")
+
+/** 8D Audio binaural rotation speed multiplier (0.5f .. 2.5f). */
+val AudioEffectEightDSpeedKey = floatPreferencesKey("audioEffectEightDSpeed")
+
 /** Center-channel reduction for a stereo karaoke mix. */
 val VocalSuppressionKey = floatPreferencesKey("vocalSuppression")
 
