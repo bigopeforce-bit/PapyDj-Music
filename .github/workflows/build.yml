@@ -64,8 +64,8 @@ jobs:
           MINOR=$(sed -n 's/^VERSION_MINOR=//p' version.properties)
           PATCH=$(sed -n 's/^VERSION_PATCH=//p' version.properties)
           BUILD_NUM="${{ github.run_number }}"
-          VERSION_NAME="${MAJOR}.${MINOR}"
-          VERSION_CODE=$(((MAJOR * 10000 + MINOR * 100 + PATCH) * 1000 + BUILD_NUM))
+          VERSION_NAME="${MAJOR}.${MINOR}.${PATCH}.${BUILD_NUM}"
+          VERSION_CODE=$((12000000 + BUILD_NUM))
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
 

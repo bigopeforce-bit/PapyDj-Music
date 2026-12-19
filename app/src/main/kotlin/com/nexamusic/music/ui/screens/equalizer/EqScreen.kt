@@ -15,6 +15,8 @@ import com.nexamusic.music.ui.utils.combinedBounceClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,6 +60,11 @@ import com.composables.sfsymbols.monochrome.SFSliderHorizontal3
 import com.composables.sfsymbols.monochrome.SFTrash
 import com.nexamusic.music.LocalPlayerConnection
 import com.nexamusic.music.R
+import com.nexamusic.music.constants.AudioEffectEightDSpeedKey
+import com.nexamusic.music.constants.AudioEffectStyleKey
+import com.nexamusic.music.constants.BitPerfectKey
+import com.nexamusic.music.playback.audio.AudioEffectStyle
+import com.nexamusic.music.utils.rememberPreference
 import com.nexamusic.music.eq.data.SavedEQProfile
 import timber.log.Timber
 
@@ -197,7 +204,7 @@ fun EqScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun EqScreenContent(
     profiles: List<SavedEQProfile>,
@@ -254,6 +261,49 @@ private fun EqScreenContent(
             }
 
             // Profile list
+            val (bitPerfect) = rememberPreference(BitPerfectKey, false)
+            val (effectStyleId, onEffectStyleIdChange) = rememberPreference(AudioEffectStyleKey, AudioEffectStyle.NONE.id)
+            val (eightDSpeed, onEightDSpeedChange) = rememberPreference(AudioEffectEightDSpeedKey, 1.0f)
+            val activeEffectStyle = remember(effectStyleId) { AudioEffectStyle.fromId(effectStyleId) }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Audio Effects",
+                    style = AppTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AudioEffectStyle.entries.forEach { effect ->
+                        val isSelected = activeEffectStyle == effect && !bitPerfect
+                        androidx.compose.material3.FilterChip(
+                            selected = isSelected,
+                            enabled = !bitPerfect,
+                            onClick = {
+                                val next = if (isSelected && effect != AudioEffectStyle.NONE) AudioEffectStyle.NONE else effect
+                                onEffectStyleIdChange(next.id)
+                            },
+                            label = { Text(effect.title) },
+                        )
+                    }
+                }
+                if (activeEffectStyle == AudioEffectStyle.EIGHT_D && !bitPerfect) {
+                    androidx.compose.material3.Slider(
+                        value = eightDSpeed,
+                        onValueChange = { onEightDSpeedChange(it) },
+                        valueRange = 0.5f..2.5f,
+                    )
+                }
+            }
+
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 16.dp)

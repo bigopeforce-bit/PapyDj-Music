@@ -59,7 +59,7 @@ import com.nexamusic.music.ui.component.DefaultDialog
 import com.nexamusic.music.ui.ios.compat.Text as Text
 import com.nexamusic.music.ui.ios.compat.TextButton as TextButton
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun AxionEqScreen(
     onBackClick: () -> Unit,
@@ -170,11 +170,10 @@ fun AxionEqScreen(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         AudioEffectStyle.entries.forEach { effect ->
                             val isSelected = activeEffectStyle == effect && !bitPerfect
