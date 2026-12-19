@@ -24,9 +24,14 @@ enum class AudioEffectStyle(
     EIGHT_D("EIGHT_D", "8D Audio", "360° rotating binaural surround"),
     SLOWED_REVERB("SLOWED_REVERB", "Slowed + Reverb", "0.85× dreamy tempo & lush hall reverb", 0.85f, 0.85f),
     RADIO("RADIO", "Radio Style", "Vintage FM 300Hz–3.4kHz broadcast"),
+    BASS_BOOST("BASS_BOOST", "Bass Boost", "Deep sub-bass punch & club warmth"),
+    LOFI_VINYL("LOFI_VINYL", "Lo-Fi Vinyl", "Warm tape roll-off & vinyl crackle"),
     CONCERT_HALL("CONCERT_HALL", "Concert Hall", "Wide arena reflections & depth"),
     NIGHTCORE("NIGHTCORE", "Nightcore", "1.20× sped-up energy & crisp highs", 1.20f, 1.20f),
-    UNDERWATER("UNDERWATER", "Underwater", "Deep 450Hz submerged low-pass wash");
+    VAPORWAVE("VAPORWAVE", "Vaporwave", "0.80× retro tape chorus & haze", 0.80f, 0.80f),
+    SURROUND_3D("SURROUND_3D", "3D Surround", "Ultra-wide stereo stage & room air"),
+    UNDERWATER("UNDERWATER", "Underwater", "Deep 450Hz submerged low-pass wash"),
+    PHONE_CALL("PHONE_CALL", "Phone Call", "Retro 500Hz–2.4kHz lo-fi telephone");
 
     companion object {
         fun fromId(id: String?): AudioEffectStyle =
@@ -36,8 +41,8 @@ enum class AudioEffectStyle(
 
 /**
  * Real-time PCM16 audio effect processor for 8D binaural panning, Slowed+Reverb,
- * Vintage Radio bandpass, Concert Hall, Nightcore air boost, and Underwater LPF.
- * Bypassed when [style] is [AudioEffectStyle.NONE] or Bit Perfect mode is active.
+ * Vintage Radio, Bass Boost, Lo-Fi Vinyl, Concert Hall, Nightcore, Vaporwave,
+ * 3D Surround, Underwater, and Phone Call styles.
  */
 @UnstableApi
 class AudioEffectStyleProcessor : BaseAudioProcessor() {
@@ -51,13 +56,18 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
 
     private var sampleRateHz = 44100
     private var lfoPhase = 0.0
+    private var chorusPhase = 0.0
+    private var rngState = 0x13579BDF
     private var processingActive = false
     private var borrowedOutput = AudioProcessor.EMPTY_BUFFER
 
-    // 8D Haas delay buffers
+    // 8D Haas & Vaporwave chorus delay buffers
     private var haasL = FloatArray(0)
     private var haasR = FloatArray(0)
     private var haasIdx = 0
+    private var chorusL = FloatArray(0)
+    private var chorusR = FloatArray(0)
+    private var chorusIdx = 0
 
     // Schroeder stereo reverb (4 parallel combs per channel)
     private var combL1 = FloatArray(0)
@@ -81,7 +91,7 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
     private var dampR3 = 0f
     private var dampR4 = 0f
 
-    // Filter states (Radio HPF/LPF, Underwater LPF, Nightcore air)
+    // Filter states
     private var hpPrevInL = 0f
     private var hpPrevInR = 0f
     private var hpPrevOutL = 0f
@@ -90,6 +100,8 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
     private var lp1R = 0f
     private var lp2L = 0f
     private var lp2R = 0f
+    private var subLpL = 0f
+    private var subLpR = 0f
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT ||
@@ -115,6 +127,16 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
         }
         haasIdx = 0
 
+        val chorusLen = (sr * 0.025f).roundToInt().coerceAtLeast(64)
+        if (chorusL.size != chorusLen) {
+            chorusL = FloatArray(chorusLen)
+            chorusR = FloatArray(chorusLen)
+        } else {
+            chorusL.fill(0f)
+            chorusR.fill(0f)
+        }
+        chorusIdx = 0
+
         fun allocOrClear(arr: FloatArray, baseSamples: Int): FloatArray {
             val len = (baseSamples * scale).roundToInt().coerceAtLeast(64)
             return if (arr.size != len) FloatArray(len) else arr.also { it.fill(0f) }
@@ -135,7 +157,9 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
 
         hpPrevInL = 0f; hpPrevInR = 0f; hpPrevOutL = 0f; hpPrevOutR = 0f
         lp1L = 0f; lp1R = 0f; lp2L = 0f; lp2R = 0f
+        subLpL = 0f; subLpR = 0f
         lfoPhase = 0.0
+        chorusPhase = 0.0
         processingActive = false
         borrowedOutput = AudioProcessor.EMPTY_BUFFER
     }
@@ -143,8 +167,18 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
     override fun onReset() {
         onFlush()
         haasL = FloatArray(0); haasR = FloatArray(0)
+        chorusL = FloatArray(0); chorusR = FloatArray(0)
         combL1 = FloatArray(0); combL2 = FloatArray(0); combL3 = FloatArray(0); combL4 = FloatArray(0)
         combR1 = FloatArray(0); combR2 = FloatArray(0); combR3 = FloatArray(0); combR4 = FloatArray(0)
+    }
+
+    private fun nextRandFloat(): Float {
+        var x = rngState
+        x = x xor (x shl 13)
+        x = x xor (x ushr 17)
+        x = x xor (x shl 5)
+        rngState = x
+        return (x and 0xFFFF) / 32768f - 1f
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -168,10 +202,14 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
 
         val sr = sampleRateHz.toFloat()
         val lfoInc = (2.0 * PI * (0.14 * eightDSpeed.coerceIn(0.4f, 3.0f))) / sr
+        val chorusInc = (2.0 * PI * 0.45) / sr
 
-        // Filter coefficients precomputed per buffer
         val radioHpAlpha = (sr / (sr + 2f * PI.toFloat() * 320f))
         val radioLpAlpha = (1.0 - exp(-2.0 * PI * 3300.0 / sr)).toFloat()
+        val phoneHpAlpha = (sr / (sr + 2f * PI.toFloat() * 520f))
+        val phoneLpAlpha = (1.0 - exp(-2.0 * PI * 2400.0 / sr)).toFloat()
+        val lofiLpAlpha = (1.0 - exp(-2.0 * PI * 5200.0 / sr)).toFloat()
+        val subLpAlpha = (1.0 - exp(-2.0 * PI * 115.0 / sr)).toFloat()
         val underLpAlpha = (1.0 - exp(-2.0 * PI * 450.0 / sr)).toFloat()
 
         repeat(frameCount) {
@@ -183,13 +221,12 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
 
             when (activeStyle) {
                 AudioEffectStyle.EIGHT_D -> {
-                    // Rotating 360° panner + subtle Haas ITD + light room reverb
-                    val pan = sin(lfoPhase).toFloat() // -1 (left) .. +1 (right)
-                    val depth = (0.5f + 0.5f * cos(lfoPhase).toFloat()) // front/back warmth
+                    val pan = sin(lfoPhase).toFloat()
+                    val depth = (0.5f + 0.5f * cos(lfoPhase).toFloat())
                     lfoPhase += lfoInc
                     if (lfoPhase >= 2.0 * PI) lfoPhase -= 2.0 * PI
 
-                    val angle = (pan + 1f) * (PI.toFloat() * 0.25f) // 0..pi/2
+                    val angle = (pan + 1f) * (PI.toFloat() * 0.25f)
                     val gainL = cos(angle)
                     val gainR = sin(angle)
 
@@ -225,6 +262,24 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
                     outR = (mid - side) * 0.72f + revR * 0.34f
                 }
 
+                AudioEffectStyle.BASS_BOOST -> {
+                    subLpL += subLpAlpha * (inL - subLpL)
+                    subLpR += subLpAlpha * (inR - subLpR)
+                    val boostedL = inL * 0.76f + subLpL * 0.88f
+                    val boostedR = inR * 0.76f + subLpR * 0.88f
+                    outL = (tanh((boostedL / 26000f).toDouble()) * 28000.0).toFloat()
+                    outR = (tanh((boostedR / 26000f).toDouble()) * 28000.0).toFloat()
+                }
+
+                AudioEffectStyle.LOFI_VINYL -> {
+                    lp1L += lofiLpAlpha * (inL - lp1L)
+                    lp1R += lofiLpAlpha * (inR - lp1R)
+                    val r = nextRandFloat()
+                    val crackle = if (r > 0.9965f) 1400f else r * 75f
+                    outL = (tanh(((lp1L + crackle) / 22000f).toDouble()) * 23000.0).toFloat()
+                    outR = (tanh(((lp1R + crackle * 0.8f) / 22000f).toDouble()) * 23000.0).toFloat()
+                }
+
                 AudioEffectStyle.RADIO -> {
                     val mono = (inL + inR) * 0.5f
                     val hp = radioHpAlpha * (hpPrevOutL + mono - hpPrevInL)
@@ -232,20 +287,59 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
                     hpPrevOutL = hp
                     lp1L += radioLpAlpha * (hp - lp1L)
                     lp2L += radioLpAlpha * (lp1L - lp2L)
-                    // Subtle warm broadcast saturation
                     val driven = (tanh((lp2L / 18000f).toDouble()) * 22000.0).toFloat()
                     outL = driven
                     outR = driven
                 }
 
+                AudioEffectStyle.PHONE_CALL -> {
+                    val mono = (inL + inR) * 0.5f
+                    val hp = phoneHpAlpha * (hpPrevOutL + mono - hpPrevInL)
+                    hpPrevInL = mono
+                    hpPrevOutL = hp
+                    lp1L += phoneLpAlpha * (hp - lp1L)
+                    lp2L += phoneLpAlpha * (lp1L - lp2L)
+                    val driven = (tanh((lp2L / 14000f).toDouble()) * 21000.0).toFloat()
+                    outL = driven
+                    outR = driven
+                }
+
                 AudioEffectStyle.NIGHTCORE -> {
-                    // Gentle high-presence air boost (highpass difference mixed softly)
                     val hpL = radioHpAlpha * (hpPrevOutL + inL - hpPrevInL)
                     val hpR = radioHpAlpha * (hpPrevOutR + inR - hpPrevInR)
                     hpPrevInL = inL; hpPrevInR = inR
                     hpPrevOutL = hpL; hpPrevOutR = hpR
                     outL = inL * 0.90f + hpL * 0.16f
                     outR = inR * 0.90f + hpR * 0.16f
+                }
+
+                AudioEffectStyle.VAPORWAVE -> {
+                    val cSize = chorusL.size
+                    chorusL[chorusIdx] = inL
+                    chorusR[chorusIdx] = inR
+                    val mod = (0.5f + 0.5f * sin(chorusPhase).toFloat())
+                    chorusPhase += chorusInc
+                    if (chorusPhase >= 2.0 * PI) chorusPhase -= 2.0 * PI
+
+                    val dL = (4 + (mod * (cSize - 8))).roundToInt().coerceIn(1, cSize - 1)
+                    val dR = (4 + ((1f - mod) * (cSize - 8))).roundToInt().coerceIn(1, cSize - 1)
+                    val wetL = chorusL[(chorusIdx - dL + cSize) % cSize]
+                    val wetR = chorusR[(chorusIdx - dR + cSize) % cSize]
+                    if (++chorusIdx == cSize) chorusIdx = 0
+
+                    lp1L += lofiLpAlpha * ((inL * 0.65f + wetL * 0.45f) - lp1L)
+                    lp1R += lofiLpAlpha * ((inR * 0.65f + wetR * 0.45f) - lp1R)
+                    val (revL, revR) = processReverb(lp1L, lp1R, feedback = 0.78f, damp = 0.48f)
+                    outL = lp1L * 0.72f + revL * 0.30f
+                    outR = lp1R * 0.72f + revR * 0.30f
+                }
+
+                AudioEffectStyle.SURROUND_3D -> {
+                    val mid = (inL + inR) * 0.5f
+                    val side = (inL - inR) * 0.5f * 1.48f
+                    val (revL, revR) = processReverb(inL * 0.35f, inR * 0.35f, feedback = 0.62f, damp = 0.30f)
+                    outL = (mid + side) * 0.72f + revL * 0.18f
+                    outR = (mid - side) * 0.72f + revR * 0.18f
                 }
 
                 AudioEffectStyle.UNDERWATER -> {
