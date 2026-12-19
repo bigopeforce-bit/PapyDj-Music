@@ -120,29 +120,68 @@ jobs:
           TAG="v${VERSION_NAME}"
           TITLE="PikaDJ ${TAG}"
           APK_FILE="pikadj-${VERSION_NAME}.apk"
-          NOTES="Full native **PikaDJ** Android APK (${TAG}, commit \`${GITHUB_SHA::7}\`) with 12 Equalizer & Three-Dot Sound Effects (8D Audio, Slowed + Reverb, Radio Style, Bass Boost, Lo-Fi Vinyl, Concert Hall, Nightcore, Vaporwave, 3D Surround, Underwater, Phone Call)."
+          cat > /tmp/pikadj_notes.md <<EOF
+          ## 🎧 PikaDJ ${TAG} — What's New
+
+          ### ✨ 12 Real-Time Sound Effects (DSP)
+          - 🌀 **8D Audio** — 360° rotating binaural surround with adjustable rotation speed slider
+          - 🌙 **Slowed + Reverb** — 0.85× dreamy tempo & lush stereo hall reverb
+          - 📻 **Radio Style** — Vintage FM 300Hz–3.4kHz broadcast tone
+          - 🔊 **Bass Boost** — Deep sub-bass punch with soft-clip protection
+          - 📀 **Lo-Fi Vinyl** — Warm tape roll-off & subtle vinyl crackle
+          - 🏟️ **Concert Hall** — Wide arena reflections & spatial depth
+          - ⚡ **Nightcore** — 1.20× sped-up energy & crisp highs
+          - 📼 **Vaporwave** — 0.80× retro tape chorus & dreamy haze
+          - 🌐 **3D Surround** — Ultra-wide stereo stage & room air
+          - 🌊 **Underwater** — Deep 450Hz submerged low-pass wash
+          - 📞 **Phone Call** — Retro 500Hz–2.4kHz lo-fi telephone filter
+          - 🎵 **Normal** — Clean original studio mix
+
+          ### 🎛️ Quick Access & UI Improvements
+          - ⋮ Added **Sound Effects** directly inside the **Now Playing 3-dot menu** (right below **DJ Remix Console**)
+          - 🎚️ Kept all **12 Sound Effects** visible inside **Equalizer** (\`FlowRow\` layout so nothing is hidden off-screen)
+
+          ### 🛠️ Critical Bug Fixes & Stability
+          - 🔁 **Fixed Sound Effect Persistence Across Tracks** — Selected effects & speed/pitch (\`Slowed + Reverb\`, \`Nightcore\`, \`Vaporwave\`, \`8D Audio\`, etc.) now stay active seamlessly when songs transition or crossfade
+          - 🚫 **Fixed Audio Offload Bypass** — Ensures compressed hardware offload never skips the real-time PCM effects chain on subsequent tracks
+          - 🛡️ Added buffer-allocation guards inside \`AudioEffectStyleProcessor\` for rock-solid playback across sample-rate changes
+
+          📦 **Package:** \`com.pikadj.music\` • Commit \`${GITHUB_SHA::7}\`
+          EOF
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file /tmp/pikadj_notes.md
             gh release upload "$TAG" "$APK_FILE" --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" "$APK_FILE" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "$TITLE" \
-              --notes "$NOTES"
+              --notes-file /tmp/pikadj_notes.md
           fi
 
           OI_TAG="v${VERSION_NAME}-origin-island"
           OI_TITLE="PikaDJ v${VERSION_NAME} (Origin Island Version)"
           OI_APK="pikadj-${VERSION_NAME}-origin-island.apk"
-          OI_NOTES="**PikaDJ v${VERSION_NAME} (Origin Island Version)** — Package name \`com.netease.cloudmusic\` for OriginOS Island live-activity support, with all 12 Sound Effects & Pro DJ features."
+          cat > /tmp/pikadj_oi_notes.md <<EOF
+          ## 🏝️ PikaDJ v${VERSION_NAME} (Origin Island Version)
+
+          Built with package name \`com.netease.cloudmusic\` for **OriginOS Island** live-activity support, so it works alongside the standard build!
+
+          ### ✨ Includes Everything in PikaDJ v${VERSION_NAME}
+          - 🌀 **12 Real-Time Sound Effects**: 8D Audio (+ speed slider), Slowed + Reverb, Radio Style, Bass Boost, Lo-Fi Vinyl, Concert Hall, Nightcore, Vaporwave, 3D Surround, Underwater, Phone Call & Normal
+          - ⋮ **Sound Effects** right below **DJ Remix Console** in the Now Playing 3-dot menu + full **Equalizer** grid
+          - 🔁 **Fixed Track-to-Track Persistence** — effects & tempo/pitch stay locked across auto-transitions and crossfades
+          - 🚫 **Fixed Audio Offload Bypass** & added buffer-allocation stability guards
+
+          📦 **Package:** \`com.netease.cloudmusic\` • Commit \`${GITHUB_SHA::7}\`
+          EOF
           if gh release view "$OI_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$OI_TAG" --repo "$GITHUB_REPOSITORY" --title "$OI_TITLE" --notes "$OI_NOTES"
+            gh release edit "$OI_TAG" --repo "$GITHUB_REPOSITORY" --title "$OI_TITLE" --notes-file /tmp/pikadj_oi_notes.md
             gh release upload "$OI_TAG" "$OI_APK" --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$OI_TAG" "$OI_APK" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "$OI_TITLE" \
-              --notes "$OI_NOTES"
+              --notes-file /tmp/pikadj_oi_notes.md
           fi

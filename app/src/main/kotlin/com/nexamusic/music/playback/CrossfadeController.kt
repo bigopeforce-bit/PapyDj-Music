@@ -618,7 +618,10 @@ class CrossfadeController(
         into.skipSilenceEnabled = out.skipSilenceEnabled
         into.repeatMode = out.repeatMode
         into.shuffleModeEnabled = out.shuffleModeEnabled
-        into.playbackParameters = PlaybackParameters((AppSettings.playbackSpeed.value * incomingPlaybackRate).toFloat(), 1f)
+        into.playbackParameters = PlaybackParameters(
+            (AppSettings.playbackSpeed.value * AppSettings.effectStyleSpeed.value * incomingPlaybackRate).toFloat(),
+            AppSettings.effectStylePitch.value,
+        )
         into.volume = 0f
         into.setMediaItems(items, nextIndex, incomingCueTimeMs)
         into.playWhenReady = false
@@ -736,10 +739,11 @@ class CrossfadeController(
         if (now - lastTempoUpdateAt < TEMPO_UPDATE_MS && progress < 1f) return
         val recovery = ((progress - TEMPO_RECOVERY_FROM) / (1f - TEMPO_RECOVERY_FROM)).coerceIn(0f, 1f)
         val correction = incomingPlaybackRate + (1.0 - incomingPlaybackRate) * recovery
-        val speed = (AppSettings.playbackSpeed.value * correction).toFloat()
+        val speed = (AppSettings.playbackSpeed.value * AppSettings.effectStyleSpeed.value * correction).toFloat()
+        val pitch = AppSettings.effectStylePitch.value
         val current = player.playbackParameters
-        if (abs(current.speed - speed) >= MIN_TEMPO_CHANGE || current.pitch != 1f) {
-            player.playbackParameters = PlaybackParameters(speed, 1f)
+        if (abs(current.speed - speed) >= MIN_TEMPO_CHANGE || current.pitch != pitch) {
+            player.playbackParameters = PlaybackParameters(speed, pitch)
         }
         lastTempoUpdateAt = now
     }
@@ -788,7 +792,10 @@ class CrossfadeController(
         if (handedOff) {
             incoming?.let {
                 it.volume = 1f
-                it.playbackParameters = PlaybackParameters(AppSettings.playbackSpeed.value, 1f)
+                it.playbackParameters = PlaybackParameters(
+                    AppSettings.playbackSpeed.value * AppSettings.effectStyleSpeed.value,
+                    AppSettings.effectStylePitch.value,
+                )
             }
             outgoing?.let { if (ringing) ringOut(it) else retire(it) }
         } else {
@@ -833,7 +840,10 @@ class CrossfadeController(
         player.stop()
         player.clearMediaItems()
         player.volume = 1f
-        player.playbackParameters = PlaybackParameters(AppSettings.playbackSpeed.value, 1f)
+        player.playbackParameters = PlaybackParameters(
+            AppSettings.playbackSpeed.value * AppSettings.effectStyleSpeed.value,
+            AppSettings.effectStylePitch.value,
+        )
     }
 
     private fun configuredFadeMs(): Long = (AppSettings.crossfadeSeconds.value * 1000f).toLong()

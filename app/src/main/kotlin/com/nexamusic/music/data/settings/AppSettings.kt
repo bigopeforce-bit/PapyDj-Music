@@ -8,6 +8,8 @@ package com.nexamusic.music.data.settings
 object AppSettings {
     val crossfadeSeconds get() = PlaybackSettings.crossfadeSeconds
     val playbackSpeed get() = PlaybackSettings.playbackSpeed
+    val effectStyleSpeed get() = PlaybackSettings.effectStyleSpeed
+    val effectStylePitch get() = PlaybackSettings.effectStylePitch
     val smartFadeEnabled get() = PlaybackSettings.smartFadeEnabled
     val hookTrimEnabled get() = PlaybackSettings.hookTrimEnabled
     val remixConsoleEnabled get() = PlaybackSettings.remixConsoleEnabled

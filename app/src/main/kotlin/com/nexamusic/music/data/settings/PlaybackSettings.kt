@@ -6,6 +6,8 @@ package com.nexamusic.music.data.settings
  */
 object PlaybackSettings {
     val playbackSpeed = androidx.compose.runtime.mutableFloatStateOf(1f)
+    val effectStyleSpeed = androidx.compose.runtime.mutableFloatStateOf(1f)
+    val effectStylePitch = androidx.compose.runtime.mutableFloatStateOf(1f)
     val crossfadeSeconds = androidx.compose.runtime.mutableFloatStateOf(0f)
     val smartFadeEnabled = androidx.compose.runtime.mutableStateOf(true)
     val hookTrimEnabled = androidx.compose.runtime.mutableStateOf(true)

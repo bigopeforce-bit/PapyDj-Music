@@ -112,8 +112,8 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
         return inputAudioFormat
     }
 
-    override fun onFlush() {
-        val sr = if (inputAudioFormat.sampleRate > 0) inputAudioFormat.sampleRate else 44100
+    private fun ensureBuffersAllocated() {
+        val sr = if (inputAudioFormat.sampleRate > 0) inputAudioFormat.sampleRate else sampleRateHz.coerceAtLeast(8000)
         sampleRateHz = sr
         val scale = sr / 44100f
 
@@ -121,36 +121,40 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
         if (haasL.size != haasLen) {
             haasL = FloatArray(haasLen)
             haasR = FloatArray(haasLen)
-        } else {
-            haasL.fill(0f)
-            haasR.fill(0f)
+            haasIdx = 0
         }
-        haasIdx = 0
 
         val chorusLen = (sr * 0.025f).roundToInt().coerceAtLeast(64)
         if (chorusL.size != chorusLen) {
             chorusL = FloatArray(chorusLen)
             chorusR = FloatArray(chorusLen)
-        } else {
-            chorusL.fill(0f)
-            chorusR.fill(0f)
+            chorusIdx = 0
         }
-        chorusIdx = 0
 
-        fun allocOrClear(arr: FloatArray, baseSamples: Int): FloatArray {
+        fun ensureSize(arr: FloatArray, baseSamples: Int): FloatArray {
             val len = (baseSamples * scale).roundToInt().coerceAtLeast(64)
-            return if (arr.size != len) FloatArray(len) else arr.also { it.fill(0f) }
+            return if (arr.size != len) FloatArray(len) else arr
         }
 
-        combL1 = allocOrClear(combL1, 1557)
-        combL2 = allocOrClear(combL2, 1617)
-        combL3 = allocOrClear(combL3, 1491)
-        combL4 = allocOrClear(combL4, 1422)
-        combR1 = allocOrClear(combR1, 1557 + 23)
-        combR2 = allocOrClear(combR2, 1617 + 23)
-        combR3 = allocOrClear(combR3, 1491 + 23)
-        combR4 = allocOrClear(combR4, 1422 + 23)
+        if (combL1.isEmpty() || combL1.size != (1557 * scale).roundToInt().coerceAtLeast(64)) {
+            combL1 = ensureSize(combL1, 1557)
+            combL2 = ensureSize(combL2, 1617)
+            combL3 = ensureSize(combL3, 1491)
+            combL4 = ensureSize(combL4, 1422)
+            combR1 = ensureSize(combR1, 1557 + 23)
+            combR2 = ensureSize(combR2, 1617 + 23)
+            combR3 = ensureSize(combR3, 1491 + 23)
+            combR4 = ensureSize(combR4, 1422 + 23)
+            cIdx1 = 0; cIdx2 = 0; cIdx3 = 0; cIdx4 = 0
+        }
+    }
 
+    override fun onFlush() {
+        ensureBuffersAllocated()
+        haasL.fill(0f); haasR.fill(0f); haasIdx = 0
+        chorusL.fill(0f); chorusR.fill(0f); chorusIdx = 0
+        combL1.fill(0f); combL2.fill(0f); combL3.fill(0f); combL4.fill(0f)
+        combR1.fill(0f); combR2.fill(0f); combR3.fill(0f); combR4.fill(0f)
         cIdx1 = 0; cIdx2 = 0; cIdx3 = 0; cIdx4 = 0
         dampL1 = 0f; dampL2 = 0f; dampL3 = 0f; dampL4 = 0f
         dampR1 = 0f; dampR2 = 0f; dampR3 = 0f; dampR4 = 0f
@@ -158,8 +162,6 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
         hpPrevInL = 0f; hpPrevInR = 0f; hpPrevOutL = 0f; hpPrevOutR = 0f
         lp1L = 0f; lp1R = 0f; lp2L = 0f; lp2R = 0f
         subLpL = 0f; subLpR = 0f
-        lfoPhase = 0.0
-        chorusPhase = 0.0
         processingActive = false
         borrowedOutput = AudioProcessor.EMPTY_BUFFER
     }
@@ -187,12 +189,13 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
         val activeStyle = style
         borrowedOutput = AudioProcessor.EMPTY_BUFFER
 
-        if (activeStyle == AudioEffectStyle.NONE || combL1.isEmpty()) {
+        if (activeStyle == AudioEffectStyle.NONE) {
             if (processingActive) onFlush()
             borrowedOutput = inputBuffer.slice().order(ByteOrder.nativeOrder())
             inputBuffer.position(inputBuffer.limit())
             return
         }
+        ensureBuffersAllocated()
 
         val frameCount = byteCount / 4
         val outputBuffer = replaceOutputBuffer(byteCount)
@@ -358,6 +361,7 @@ class AudioEffectStyleProcessor : BaseAudioProcessor() {
             outputBuffer.putShort(outL.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort())
             outputBuffer.putShort(outR.coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort())
         }
+        if (inputBuffer.hasRemaining()) inputBuffer.position(inputBuffer.limit())
         outputBuffer.flip()
     }
 
