@@ -90,11 +90,27 @@ jobs:
           ./gradlew "${GRADLE_ARGS[@]}" || ./gradlew "${GRADLE_ARGS[@]}"
           cp app/build/outputs/apk/universalGms/release/*.apk "pikadj-${VERSION_NAME}.apk"
 
+      - name: Build Origin Island Release APK (com.netease.cloudmusic)
+        run: |
+          VERSION_NAME="${{ steps.version.outputs.version_name }}"
+          VERSION_CODE="${{ steps.version.outputs.version_code }}"
+          GRADLE_ARGS=(
+            assembleUniversalGmsRelease
+            "-PreleaseVersionName=$VERSION_NAME"
+            "-PreleaseVersionCode=$VERSION_CODE"
+            "-PcustomApplicationId=com.netease.cloudmusic"
+            --no-configuration-cache --console=plain --warning-mode summary -x lint
+          )
+          ./gradlew "${GRADLE_ARGS[@]}" || ./gradlew "${GRADLE_ARGS[@]}"
+          cp app/build/outputs/apk/universalGms/release/*.apk "pikadj-${VERSION_NAME}-origin-island.apk"
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: pikadj-${{ steps.version.outputs.version_name }}
-          path: pikadj-${{ steps.version.outputs.version_name }}.apk
+          path: |
+            pikadj-${{ steps.version.outputs.version_name }}.apk
+            pikadj-${{ steps.version.outputs.version_name }}-origin-island.apk
 
       - name: Publish GitHub Release
         env:
@@ -104,7 +120,7 @@ jobs:
           TAG="v${VERSION_NAME}"
           TITLE="PikaDJ ${TAG}"
           APK_FILE="pikadj-${VERSION_NAME}.apk"
-          NOTES="Full native **PikaDJ** Android APK (${TAG}, commit \`${GITHUB_SHA::7}\`) built with PikaMusic's Liquid Glass UI, Media3 playback engine, InnerTube streaming, Auto-DJ beat/key mixing, and NAUX party set presets."
+          NOTES="Full native **PikaDJ** Android APK (${TAG}, commit \`${GITHUB_SHA::7}\`) with 12 Equalizer & Three-Dot Sound Effects (8D Audio, Slowed + Reverb, Radio Style, Bass Boost, Lo-Fi Vinyl, Concert Hall, Nightcore, Vaporwave, 3D Surround, Underwater, Phone Call)."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES"
             gh release upload "$TAG" "$APK_FILE" --repo "$GITHUB_REPOSITORY" --clobber
@@ -114,4 +130,19 @@ jobs:
               --target "$GITHUB_SHA" \
               --title "$TITLE" \
               --notes "$NOTES"
+          fi
+
+          OI_TAG="v${VERSION_NAME}-origin-island"
+          OI_TITLE="PikaDJ v${VERSION_NAME} (Origin Island Version)"
+          OI_APK="pikadj-${VERSION_NAME}-origin-island.apk"
+          OI_NOTES="**PikaDJ v${VERSION_NAME} (Origin Island Version)** — Package name \`com.netease.cloudmusic\` for OriginOS Island live-activity support, with all 12 Sound Effects & Pro DJ features."
+          if gh release view "$OI_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$OI_TAG" --repo "$GITHUB_REPOSITORY" --title "$OI_TITLE" --notes "$OI_NOTES"
+            gh release upload "$OI_TAG" "$OI_APK" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$OI_TAG" "$OI_APK" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$OI_TITLE" \
+              --notes "$OI_NOTES"
           fi

@@ -105,7 +105,13 @@ fun V2OptionsMenu(
     onOpenSleepTimer: () -> Unit,
     onOpenAudioDevices: () -> Unit,
     onOpenDjConsole: () -> Unit = {},
+    onOpenSoundEffects: () -> Unit = {},
 ) {
+    val activeEffectId = com.nexamusic.music.utils.rememberPreference(
+        com.nexamusic.music.constants.AudioEffectStyleKey,
+        com.nexamusic.music.playback.audio.AudioEffectStyle.NONE.id
+    ).value
+    val activeEffect = com.nexamusic.music.playback.audio.AudioEffectStyle.fromId(activeEffectId)
     V2MenuPopup(
         onDismiss = onDismiss,
         quickActions = listOfNotNull(
@@ -151,6 +157,12 @@ fun V2OptionsMenu(
                     },
                     icon = symbolGlyph(com.nexamusic.music.ui.component.sf("slider.horizontal.3")),
                     onClick = { onDismiss(); onOpenDjConsole() },
+                ),
+                IosMenuItem(
+                    title = "Sound Effects",
+                    description = activeEffect.title,
+                    icon = symbolGlyph(com.nexamusic.music.ui.component.sf("sparkles")),
+                    onClick = { onDismiss(); onOpenSoundEffects() },
                 ),
                 IosMenuItem(stringResource(R.string.sleep_timer), icon = symbolGlyph(com.nexamusic.music.ui.component.sf("moon.zzz.fill")), onClick = { onDismiss(); onOpenSleepTimer() }),
                 IosMenuItem(stringResource(R.string.audio_devices), icon = symbolGlyph(com.nexamusic.music.ui.component.sf("airplayaudio")), onClick = { onDismiss(); onOpenAudioDevices() }),
@@ -213,13 +225,20 @@ fun V2OptionsMenuHost(
     onOpenSleepTimer: () -> Unit,
     onOpenAudioDevices: () -> Unit,
     onOpenDjConsole: () -> Unit = {},
+    onOpenSoundEffects: () -> Unit = {},
 ) {
+    val activeEffectId = com.nexamusic.music.utils.rememberPreference(
+        com.nexamusic.music.constants.AudioEffectStyleKey,
+        com.nexamusic.music.playback.audio.AudioEffectStyle.NONE.id
+    ).value
+    val activeEffect = com.nexamusic.music.playback.audio.AudioEffectStyle.fromId(activeEffectId)
     val context = androidx.compose.ui.platform.LocalContext.current
     val database = com.nexamusic.music.LocalDatabase.current.get()
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val librarySong by database.song(mediaMetadata.id).collectAsState(initial = null)
     var showGoTo by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
+    var showSoundEffects by remember { mutableStateOf(false) }
 
     if (expanded) {
         V2OptionsMenu(
@@ -249,7 +268,11 @@ fun V2OptionsMenuHost(
                 navController.navigate("dj_console")
                 playerBottomSheetState.collapseSoft()
             },
+            onOpenSoundEffects = { showSoundEffects = true },
         )
+    }
+    if (showSoundEffects) {
+        com.nexamusic.music.ui.component.SoundEffectsDialog(onDismiss = { showSoundEffects = false })
     }
     if (showGoTo) {
         V2GoToMenu(

@@ -33,7 +33,7 @@ android {
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        applicationId = "com.pikadj.music"
+        applicationId = (project.findProperty("customApplicationId") as String?) ?: "com.pikadj.music"
         minSdk = 26
         targetSdk = 36
         // Release builds can carry their exact Git tag in versionName so beta
