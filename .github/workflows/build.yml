@@ -120,8 +120,13 @@ jobs:
           TAG="v${VERSION_NAME}"
           TITLE="PikaDJ ${TAG}"
           APK_FILE="pikadj-${VERSION_NAME}.apk"
+          OI_APK="pikadj-${VERSION_NAME}-origin-island.apk"
           cat > /tmp/pikadj_notes.md <<EOF
           ## 🎧 PikaDJ ${TAG} — What's New
+
+          ### 📦 Downloads (Choose Your Version)
+          - **Standard APK:** \`${APK_FILE}\` — Package \`com.pikadj.music\`
+          - **Origin Island Version APK:** \`${OI_APK}\` — Package \`com.netease.cloudmusic\` (for **OriginOS Island** live-activity support)
 
           ### ✨ 12 Real-Time Sound Effects (DSP)
           - 🌀 **8D Audio** — 360° rotating binaural surround with adjustable rotation speed slider
@@ -146,42 +151,15 @@ jobs:
           - 🚫 **Fixed Audio Offload Bypass** — Ensures compressed hardware offload never skips the real-time PCM effects chain on subsequent tracks
           - 🛡️ Added buffer-allocation guards inside \`AudioEffectStyleProcessor\` for rock-solid playback across sample-rate changes
 
-          📦 **Package:** \`com.pikadj.music\` • Commit \`${GITHUB_SHA::7}\`
+          🔗 Commit \`${GITHUB_SHA::7}\`
           EOF
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file /tmp/pikadj_notes.md
-            gh release upload "$TAG" "$APK_FILE" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" "$APK_FILE" "$OI_APK" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" "$APK_FILE" \
+            gh release create "$TAG" "$APK_FILE" "$OI_APK" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "$TITLE" \
               --notes-file /tmp/pikadj_notes.md
-          fi
-
-          OI_TAG="v${VERSION_NAME}-origin-island"
-          OI_TITLE="PikaDJ v${VERSION_NAME} (Origin Island Version)"
-          OI_APK="pikadj-${VERSION_NAME}-origin-island.apk"
-          cat > /tmp/pikadj_oi_notes.md <<EOF
-          ## 🏝️ PikaDJ v${VERSION_NAME} (Origin Island Version)
-
-          Built with package name \`com.netease.cloudmusic\` for **OriginOS Island** live-activity support, so it works alongside the standard build!
-
-          ### ✨ Includes Everything in PikaDJ v${VERSION_NAME}
-          - 🌀 **12 Real-Time Sound Effects**: 8D Audio (+ speed slider), Slowed + Reverb, Radio Style, Bass Boost, Lo-Fi Vinyl, Concert Hall, Nightcore, Vaporwave, 3D Surround, Underwater, Phone Call & Normal
-          - ⋮ **Sound Effects** right below **DJ Remix Console** in the Now Playing 3-dot menu + full **Equalizer** grid
-          - 🔁 **Fixed Track-to-Track Persistence** — effects & tempo/pitch stay locked across auto-transitions and crossfades
-          - 🚫 **Fixed Audio Offload Bypass** & added buffer-allocation stability guards
-
-          📦 **Package:** \`com.netease.cloudmusic\` • Commit \`${GITHUB_SHA::7}\`
-          EOF
-          if gh release view "$OI_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$OI_TAG" --repo "$GITHUB_REPOSITORY" --title "$OI_TITLE" --notes-file /tmp/pikadj_oi_notes.md
-            gh release upload "$OI_TAG" "$OI_APK" --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$OI_TAG" "$OI_APK" \
-              --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
-              --title "$OI_TITLE" \
-              --notes-file /tmp/pikadj_oi_notes.md
           fi
