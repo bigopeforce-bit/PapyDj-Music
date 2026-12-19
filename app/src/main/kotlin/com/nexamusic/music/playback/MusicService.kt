@@ -2564,7 +2564,8 @@ class MusicService :
                 it.style = active
                 it.eightDSpeed = cachedEightDSpeed
             }
-            if (!djRemixController.deckA.value.let { it.bpmSyncEnabled } && !djRemixController.deckB.value.let { it.bpmSyncEnabled }) {
+            val djState = djRemixController.state.value
+            if (djState.deckA.tempoRatio == 1.0f && djState.deckB.tempoRatio == 1.0f) {
                 runCatching {
                     val params = androidx.media3.common.PlaybackParameters(active.speed, active.pitch)
                     if (player.playbackParameters.speed != params.speed || player.playbackParameters.pitch != params.pitch) {
