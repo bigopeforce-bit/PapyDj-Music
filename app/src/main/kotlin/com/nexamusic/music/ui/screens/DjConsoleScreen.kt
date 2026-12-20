@@ -80,6 +80,7 @@ import com.nexamusic.music.ui.ios.compat.AppTheme
 import com.nexamusic.music.ui.ios.compat.Slider
 import com.nexamusic.music.ui.ios.compat.Switch
 import com.nexamusic.music.ui.ios.compat.Text
+import com.nexamusic.music.ui.ios.compat.OutlinedTextField
 import com.nexamusic.music.ui.ios.foundation.IosTheme
 import com.nexamusic.music.ui.screens.settings.SettingsPage
 import com.nexamusic.music.ui.theme.AppleTokens
@@ -102,6 +103,7 @@ fun DjConsoleScreen(
     val (hookWindowSec, onHookWindowSecChange) = rememberPreference(HookWindowSecondsKey, 65)
     var mixerDeck by remember { mutableStateOf(DeckId.A) }
     var showQueueLoader by remember { mutableStateOf(false) }
+    var aiCommand by remember { mutableStateOf("") }
 
     DisposableEffect(controller) {
         controller.setConsoleOpen(true)
@@ -298,6 +300,26 @@ fun DjConsoleScreen(
                 }
                 if (ai.lastAction.isNotBlank()) {
                     Text("Last: ${ai.lastAction}", fontSize = 10.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = aiCommand,
+                        onValueChange = { aiCommand = it },
+                        placeholder = { Text("Tell AI DJ (e.g. mix now, more energy)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SnapPill("SEND", false, IosTheme.colors.systemPurple) {
+                        val cmd = aiCommand.trim()
+                        if (cmd.isNotEmpty()) {
+                            controller.aiEngine.requestSuggestion(cmd)
+                            aiCommand = ""
+                        }
+                    }
                 }
             }
 
