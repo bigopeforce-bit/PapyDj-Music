@@ -45,7 +45,9 @@ class DjAiEngine(
     private var lastDrumAtMs: Long = 0L
     private var lastPrepMediaId: String? = null
     private var pendingTransition: PendingTransition? = null
-    private val recentMediaIds = ArrayDeque<String>() // avoid repeats
+    private val recentMediaIds = ArrayDeque<String>().also { q ->
+        prefs.getString("recentMediaIds", "")?.split("|")?.filter { it.isNotBlank() }?.takeLast(30)?.forEach { q.addLast(it) }
+    } // avoid repeats
 
     private data class PendingTransition(
         val from: DeckId,
@@ -642,6 +644,7 @@ class DjAiEngine(
         if (recentMediaIds.lastOrNull() == mediaId) return
         recentMediaIds.addLast(mediaId)
         while (recentMediaIds.size > 30) recentMediaIds.removeFirst()
+        prefs.edit().putString("recentMediaIds", recentMediaIds.joinToString("|")).apply()
     }
 
     private fun formatBpm(bpm: Float): String = if (bpm > 0f) "${bpm.roundToInt()} BPM" else ""
