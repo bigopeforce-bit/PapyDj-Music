@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.nexamusic.music.ui.component.GlassScreenChrome
+import com.nexamusic.music.ui.component.PapyDjBrandLive
 import com.nexamusic.music.ui.component.ScreenLazyPage
 import com.nexamusic.music.ui.component.ScreenPage
 import com.nexamusic.music.ui.component.ScreenScaffold
@@ -45,12 +46,17 @@ import com.nexamusic.music.ui.utils.backToMain
  * page does not repeat the same four arguments forty times.
  */
 private fun settingsLargeTitle(title: String): @Composable () -> Unit = {
-    Text(
-        text = title,
-        style = IosTheme.typography.largeTitle,
-        color = IosTheme.colors.label,
-        modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 14.dp),
-    )
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 14.dp),
+    ) {
+        PapyDjBrandLive(logoSize = 20.dp, showName = true)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = title,
+            style = IosTheme.typography.largeTitle,
+            color = IosTheme.colors.label,
+        )
+    }
 }
 
 /** Readable column width on tablets; phones are narrower so it never applies there. */

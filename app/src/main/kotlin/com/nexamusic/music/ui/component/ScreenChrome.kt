@@ -144,15 +144,20 @@ fun ScreenScaffold(
 /** A screen's large title, the one the compact bar takes over from. */
 @Composable
 fun ScreenLargeTitle(title: String, modifier: Modifier = Modifier) {
-    Text(
-        text = title,
-        style = AppTheme.typography.headlineLarge,
-        fontWeight = FontWeight.Bold,
-        color = AppTheme.colorScheme.onSurface,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 14.dp),
-    )
+    androidx.compose.foundation.layout.Column(
+        modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 14.dp),
+    ) {
+        PapyDjBrandLive(logoSize = 20.dp, showName = true)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+        Text(
+            text = title,
+            style = AppTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            color = AppTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /**
