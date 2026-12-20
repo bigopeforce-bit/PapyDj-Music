@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -29,17 +32,18 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexamusic.music.R
 import kotlin.math.pow
 
-private val Mint = Color(0xFFC9E4C8)
-private val LogoInk = Color(0xFF222222)
-private val NexaInk = Color(0xFF12382A)
-private val MusicInk = Color(0xFF1A1A1A)
-private val TaglineInk = Color(0xFF3D5A48)
+private val IntroScrim = Color(0xAA0A0A12)
+private val LogoInk = Color(0xFFF5C451)
+private val NexaInk = Color(0xFFFFFFFF)
+private val MusicInk = Color(0xFFFFD27F)
+private val TaglineInk = Color(0xFFF2F2F2)
 
 @Composable
 fun NexaMusicIntro(onFinished: () -> Unit) {
@@ -99,12 +103,26 @@ fun NexaMusicIntro(onFinished: () -> Unit) {
         }
     }
 
-    Canvas(
-        Modifier.fillMaxSize().graphicsLayer {
-            alpha = 1f - easeIn(phase(clock.floatValue, MIN_HOLD_MS, TOTAL_MS))
-        },
-    ) {
-        drawRect(Mint)
+    Box(Modifier.fillMaxSize()) {
+        // Live DJ artwork: a slow Ken Burns push-in that fades with the mark.
+        Image(
+            painter = painterResource(R.drawable.papydj_live_startup),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                val p = phase(clock.floatValue, 0f, TOTAL_MS)
+                val zoom = 1.04f + 0.14f * easeOut(p)
+                scaleX = zoom
+                scaleY = zoom
+                alpha = 1f - easeIn(phase(clock.floatValue, MIN_HOLD_MS, TOTAL_MS))
+            },
+            contentScale = ContentScale.Crop,
+        )
+        Canvas(
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = 1f - easeIn(phase(clock.floatValue, MIN_HOLD_MS, TOTAL_MS))
+            },
+        ) {
+        drawRect(IntroScrim)
 
         val t = if (reducedMotion) TOTAL_MS - EXIT_MS else clock.floatValue
         val logoWidth = minOf(size.width * 0.48f, 200.dp.toPx())
@@ -217,6 +235,7 @@ fun NexaMusicIntro(onFinished: () -> Unit) {
 
         }
 
+        }
     }
 }
 
