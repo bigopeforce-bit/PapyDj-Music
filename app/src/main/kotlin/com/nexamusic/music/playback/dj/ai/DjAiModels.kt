@@ -1,0 +1,48 @@
+package com.nexamusic.music.playback.dj.ai
+
+import com.nexamusic.music.playback.dj.DeckId
+import com.nexamusic.music.playback.dj.DjEffectType
+
+enum class DjAiMode { OFF, ASSISTANT, AUTONOMOUS }
+
+enum class DjPersonality(val label: String) {
+    AFROBEATS("Afrobeats"),
+    CLUB("Club"),
+    EDM("EDM"),
+    HIP_HOP("Hip-Hop"),
+    LOUNGE("Lounge"),
+    OPEN_FORMAT("Open Format"),
+}
+
+enum class TransitionFlavor(val label: String) {
+    SMOOTH_BLEND("Smooth Blend"),
+    QUICK_CUT("Quick Cut"),
+    ECHO_OUT("Echo Out"),
+    FILTER_SWEEP("Filter Sweep"),
+    BACKSPIN("Backspin"),
+    BASS_SWAP("Bass Swap"),
+    DROP_SWAP("Drop Swap"),
+}
+
+data class DjAiUiState(
+    val mode: DjAiMode = DjAiMode.OFF,
+    val personality: DjPersonality = DjPersonality.OPEN_FORMAT,
+    val running: Boolean = false,
+    val status: String = "AI DJ idle",
+    val activity: String = "",
+    val nextTrackTitle: String? = null,
+    val nextTrackArtist: String? = null,
+    val plannedTransitionSec: Int? = null,
+    val lastAction: String = "",
+    val suggestions: List<String> = emptyList(),
+    val mixingIntensity: Float = 0.6f,
+    val effectsIntensity: Float = 0.5f,
+    val autoDrums: Boolean = true,
+    val autoEffects: Boolean = true,
+    val energyTarget: Float = 0.7f,
+)
+
+data class DjAiDecisionLog(
+    val atMs: Long = System.currentTimeMillis(),
+    val message: String,
+)

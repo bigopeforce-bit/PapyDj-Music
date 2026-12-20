@@ -71,6 +71,8 @@ import com.nexamusic.music.playback.dj.DeckUiState
 import com.nexamusic.music.playback.dj.DjEffectType
 import com.nexamusic.music.playback.dj.DjSamplePad
 import com.nexamusic.music.playback.dj.HotCuePoint
+import com.nexamusic.music.playback.dj.ai.DjAiMode
+import com.nexamusic.music.playback.dj.ai.DjPersonality
 import com.nexamusic.music.ui.component.SymbolIcon
 import com.nexamusic.music.ui.component.sf
 import com.nexamusic.music.ui.component.shapes.ContinuousRoundedRectangle
@@ -94,6 +96,7 @@ fun DjConsoleScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val controller = remember(playerConnection) { playerConnection.djRemixController }
     val state by controller.state.collectAsStateWithLifecycle()
+    val ai by controller.aiEngine.ui.collectAsStateWithLifecycle()
     val (remixConsoleEnabled, onRemixConsoleEnabledChange) = rememberPreference(RemixConsoleEnabledKey, true)
     val (hookTrimPref, onHookTrimPrefChange) = rememberPreference(HookFirstTrimEnabledKey, false)
     val (hookWindowSec, onHookWindowSecChange) = rememberPreference(HookWindowSecondsKey, 65)
@@ -227,6 +230,58 @@ fun DjConsoleScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // AI DJ Control Panel (Autonomous + Assistant) — drives the real decks
+            GlassSectionCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("AI DJ CONTROL", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = IosTheme.colors.secondaryLabel)
+                        Text(ai.status, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = IosTheme.colors.label)
+                        if (ai.activity.isNotBlank()) Text(ai.activity, fontSize = 11.sp, color = IosTheme.colors.systemPurple)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(ContinuousRoundedRectangle(12.dp))
+                            .background(if (ai.running) AppleTokens.AccentRed else IosTheme.colors.secondarySystemFill)
+                            .clickable { if (ai.running) controller.aiEngine.stop("Stopped by user") else controller.aiEngine.startAutonomous() }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(if (ai.running) "STOP" else "START AI DJ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SnapPill("AUTONOMOUS", ai.mode == DjAiMode.AUTONOMOUS, IosTheme.colors.systemGreen, Modifier.weight(1f)) { controller.aiEngine.setMode(DjAiMode.AUTONOMOUS) }
+                    SnapPill("ASSISTANT", ai.mode == DjAiMode.ASSISTANT, IosTheme.colors.systemCyan, Modifier.weight(1f)) { controller.aiEngine.setMode(DjAiMode.ASSISTANT) }
+                    SnapPill("MANUAL", ai.mode == DjAiMode.OFF, IosTheme.colors.systemOrange, Modifier.weight(1f)) { controller.aiEngine.takeManualControl(); controller.aiEngine.setMode(DjAiMode.OFF) }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DjPersonality.entries.forEach { p ->
+                        SnapPill(p.label, ai.personality == p, IosTheme.colors.systemPurple) { controller.aiEngine.setPersonality(p) }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SnapPill(if (ai.autoDrums) "AI DRUMS ON" else "AI DRUMS OFF", ai.autoDrums, IosTheme.colors.systemYellow, Modifier.weight(1f)) { controller.aiEngine.setAutoDrums(!ai.autoDrums) }
+                    SnapPill(if (ai.autoEffects) "AI FX ON" else "AI FX OFF", ai.autoEffects, IosTheme.colors.systemPink, Modifier.weight(1f)) { controller.aiEngine.setAutoEffects(!ai.autoEffects) }
+                    SnapPill("PREP NEXT", false, IosTheme.colors.systemTeal, Modifier.weight(1f)) { controller.aiEngine.prepareNext() }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SnapPill("MIX NOW", false, AppleTokens.AccentRed, Modifier.weight(1f)) { controller.aiEngine.triggerTransitionNow() }
+                    SnapPill("TAKE CONTROL", true, IosTheme.colors.systemOrange, Modifier.weight(1f)) { controller.aiEngine.takeManualControl() }
+                }
+                if (ai.nextTrackTitle != null) {
+                    Text("Next: ${ai.nextTrackTitle}${ai.nextTrackArtist?.let { " • $it" } ?: ""}", fontSize = 11.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (ai.suggestions.isNotEmpty()) {
+                    Text(ai.suggestions.take(2).joinToString("  •  "), fontSize = 10.sp, color = IosTheme.colors.tertiaryLabel, maxLines = 2)
+                }
+                if (ai.lastAction.isNotBlank()) {
+                    Text("Last: ${ai.lastAction}", fontSize = 10.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 

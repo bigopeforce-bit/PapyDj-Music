@@ -152,6 +152,9 @@ class DjRemixDeckController(
     private val _state = MutableStateFlow(DjConsoleState())
     val state: StateFlow<DjConsoleState> = _state.asStateFlow()
 
+    val aiEngine: com.nexamusic.music.playback.dj.ai.DjAiEngine =
+        com.nexamusic.music.playback.dj.ai.DjAiEngine(scope, this).also { it.startObserving() }
+
     private val cuePrefs by lazy { context.getSharedPreferences("papydj_hotcues", Context.MODE_PRIVATE) }
     private val samplerSynth = DjSamplerSynth(scope) { pcm -> mixRecorder.mixExternalMonoPcm(pcm) }
     private val hotCueStore = HashMap<String, MutableList<HotCuePoint?>>()
