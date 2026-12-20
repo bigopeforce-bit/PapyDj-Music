@@ -29,7 +29,7 @@ body,
   overflow-x: hidden;
 }
 
-/* PikaMusic Liquid Glass primitives */
+/* PapyDj Liquid Glass primitives */
 .liquid-glass {
   background: rgba(255, 255, 255, 0.11);
   backdrop-filter: blur(22px) saturate(170%);
@@ -148,7 +148,7 @@ input[type="range"].crossfader-slider::-webkit-slider-thumb {
   animation-play-state: paused;
 }
 
-/* PikaMusic iOS Spring Transitions */
+/* PapyDj iOS Spring Transitions */
 @keyframes applePageIn {
   from {
     opacity: 0;

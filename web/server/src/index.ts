@@ -26,7 +26,7 @@ app.use(cors());
 app.use(express.json());
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "PikaDJ InnerTube Backend" });
+  res.json({ ok: true, service: "PapyDj Music InnerTube Backend" });
 });
 
 app.get("/api/home", async (req, res) => {
@@ -160,7 +160,7 @@ app.get("/api/resolve/:videoId", async (req, res) => {
   }
 });
 
-const STREAM_CHUNK_BYTES = 262_144; // 256 KiB bounded chunks (matches PikaMusic ChunkedDataSource)
+const STREAM_CHUNK_BYTES = 262_144; // 256 KiB bounded chunks (matches PapyDj ChunkedDataSource)
 
 app.get("/api/stream/:videoId", async (req, res) => {
   const { videoId } = req.params;
@@ -371,5 +371,5 @@ wss.on("connection", (ws) => {
 
 const PORT = Number(process.env.PORT || 3000);
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`PikaDJ backend listening on http://127.0.0.1:${PORT}`);
+  console.log(`PapyDj Music backend listening on http://127.0.0.1:${PORT}`);
 });

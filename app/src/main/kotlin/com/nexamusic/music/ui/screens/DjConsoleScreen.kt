@@ -1,5 +1,5 @@
 /**
- * PikaDJ Pro Remix Console built cleanly atop PikaMusic's Liquid Glass UI & Dual-Deck DSP.
+ * PapyDj Music Pro Remix Console built cleanly atop PapyDj's Liquid Glass UI & Dual-Deck DSP.
  */
 
 package com.nexamusic.music.ui.screens

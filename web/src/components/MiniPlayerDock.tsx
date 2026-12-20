@@ -137,7 +137,7 @@ export const MiniPlayerDock: React.FC<MiniPlayerDockProps> = ({
         </div>
       )}
 
-      {/* PikaMusic Liquid Glass Bottom Tab Capsule with Crimson Active Puck */}
+      {/* PapyDj Liquid Glass Bottom Tab Capsule with Crimson Active Puck */}
       <nav className="pointer-events-auto w-full max-w-lg liquid-glass-dark rounded-full p-1.5 flex items-center justify-around">
         {navItems.map((item) => {
           const active = activeTab === item.id;

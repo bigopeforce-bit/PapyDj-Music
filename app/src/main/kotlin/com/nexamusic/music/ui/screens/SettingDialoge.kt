@@ -325,7 +325,7 @@ fun SettingDialoge(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)
                 ) {
-                    TextButton(onClick = { uriHandler.openUri("https://github.com/sauravverse1-ship-it/PikaMusic") }) {
+                    TextButton(onClick = { uriHandler.openUri("https://github.com/bigopeforce-bit/PapyDj-Music") }) {
                         Text(
                             text = "Privacy Policy",
                             fontWeight = FontWeight.Light,
@@ -337,7 +337,7 @@ fun SettingDialoge(
                     }
                 
                     Text(text = "•", color = onPrimaryColor)
-                    TextButton(onClick = { uriHandler.openUri("https://github.com/sauravverse1-ship-it/PikaMusic") }) {
+                    TextButton(onClick = { uriHandler.openUri("https://github.com/bigopeforce-bit/PapyDj-Music") }) {
                         Text(
                             text = "Terms of Service",
                             fontWeight = FontWeight.Light,

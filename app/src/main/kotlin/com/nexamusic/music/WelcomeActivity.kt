@@ -333,8 +333,8 @@ private object NexaIntroColors {
 
 /** Keep all web destinations in one place, so each link is easy to update. */
 private object NexaIntroLinks {
-    const val GITHUB_REPO_URL = "https://github.com/sauravverse1-ship-it/PikaMusic"
-    const val LICENSE_URL = "https://github.com/sauravverse1-ship-it/PikaMusic/blob/main/LICENSE"
+    const val GITHUB_REPO_URL = "https://github.com/bigopeforce-bit/PapyDj-Music"
+    const val LICENSE_URL = "https://github.com/bigopeforce-bit/PapyDj-Music/blob/main/LICENSE"
 }
 
 /** Uses the existing logo resource, unchanged. Connect a different existing asset only here if needed. */
@@ -504,7 +504,7 @@ private fun WelcomeIntroPage() {
         )
         Text(
             text = buildAnnotatedString {
-                withStyle(SpanStyle(color = NexaIntroColors.nexaMint)) { append("Pika") }
+                withStyle(SpanStyle(color = NexaIntroColors.nexaMint)) { append("PapyDj") }
                 withStyle(SpanStyle(color = NexaIntroColors.text)) { append(" Music") }
             },
             fontFamily = GoogleSansFlex,
@@ -733,7 +733,7 @@ private fun CommunityIntroPage(
         IntroHeading(
             firstLine = "Join our",
             accentLine = "Community",
-            subtitle = "Pika Music is an open-source music app built with community support. Your help makes a difference!",
+            subtitle = "PapyDj Music is an open-source music app built with community support. Your help makes a difference!",
         )
         Spacer(Modifier.height(22.dp))
         CommunityLinkCard(

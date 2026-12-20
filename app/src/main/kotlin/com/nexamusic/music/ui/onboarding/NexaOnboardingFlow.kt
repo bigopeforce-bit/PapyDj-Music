@@ -221,7 +221,7 @@ private fun WelcomeScreen(reduceMotion: Boolean, play: Boolean) {
         Spacer(Modifier.height(24.dp))
         Text("Welcome to", color = NexaIntroTokens.WelcomeMuted, fontSize = 18.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Pika", color = NexaIntroTokens.Mint, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-2).sp)
+            Text("PapyDj", color = NexaIntroTokens.Mint, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-2).sp)
             Text(" Music", color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-2).sp)
         }
         Text("Music that moves with you.", color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center)
@@ -449,7 +449,7 @@ private fun CommunityScreen(reduceMotion: Boolean, play: Boolean, onGitHub: () -
 private fun NexaLogo(modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.nexamusic_logo),
-        contentDescription = "Pika Music logo",
+        contentDescription = "PapyDj Music logo",
         modifier = modifier,
     )
 }

@@ -8,7 +8,7 @@ Only the latest release (and the current nightly/beta build) are supported with 
 
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
-Instead, report it privately via [GitHub Security Advisories](https://github.com/sauravverse1-ship-it/PikaMusic/security/advisories/new) for this repo to arrange a private disclosure.
+Instead, report it privately via [GitHub Security Advisories](https://github.com/bigopeforce-bit/PapyDj-Music/security/advisories/new) for this repo to arrange a private disclosure.
 
 Include:
 - A description of the vulnerability and its impact.
@@ -19,4 +19,4 @@ We'll acknowledge reports within a few days and aim to ship a fix before any pub
 
 ## Scope
 
-This covers the Pika Music Android app and the code in this repository. It does not cover the third-party services the app talks to (YouTube Music, Apple Music, Discord, Last.fm, etc.) — report issues in those to their respective owners.
+This covers the PapyDj Music Android app and the code in this repository. It does not cover the third-party services the app talks to (YouTube Music, Apple Music, Discord, Last.fm, etc.) — report issues in those to their respective owners.

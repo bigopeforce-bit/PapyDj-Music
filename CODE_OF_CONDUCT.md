@@ -2,7 +2,7 @@
 
 ## Our pledge
 
-We want Pika Music to be a friendly, harassment-free project for everyone, whatever their age, background, identity, experience or ability. We pledge to act and interact in ways that keep the community open, welcoming and respectful.
+We want PapyDj Music to be a friendly, harassment-free project for everyone, whatever their age, background, identity, experience or ability. We pledge to act and interact in ways that keep the community open, welcoming and respectful.
 
 ## What we expect
 
@@ -25,7 +25,7 @@ The maintainer is responsible for clarifying and enforcing these standards and m
 
 ## Reporting
 
-To report a problem, open a private [security advisory](https://github.com/sauravverse1-ship-it/PikaMusic/security/advisories/new) or contact the repository maintainer via GitHub. Reports are kept private, and we will look into each one and respond.
+To report a problem, open a private [security advisory](https://github.com/bigopeforce-bit/PapyDj-Music/security/advisories/new) or contact the repository maintainer via GitHub. Reports are kept private, and we will look into each one and respond.
 
 ## Attribution
 

@@ -76,7 +76,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="pb-40 px-4 sm:px-6 max-w-5xl mx-auto animate-apple-page">
-      {/* PikaMusic HomeUI Header: Bold Home + AI Mix + Settings + Avatar */}
+      {/* PapyDj HomeUI Header: Bold Home + AI Mix + Settings + Avatar */}
       <div className="flex items-center justify-between pt-5 pb-2.5">
         <h1 className="text-[34px] font-extrabold tracking-tight text-white leading-none">
           Home
@@ -97,7 +97,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onClick={onOpenSettings}
             className="ios-press w-9 h-9 rounded-full liquid-glass flex items-center justify-center text-white/90 hover:text-white"
             aria-label="Settings"
-            title="PikaDJ Settings"
+            title="PapyDj Music Settings"
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -107,7 +107,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             className="ios-press w-9 h-9 rounded-full liquid-glass overflow-hidden flex items-center justify-center border border-white/20 relative"
             title={roomCode ? `Party Room ${roomCode}` : "Open Party Room"}
           >
-            <img src="/pikadj-icon.png" alt="PikaDJ" className="w-full h-full object-cover" />
+            <img src="/papydj-icon.png" alt="PapyDj Music" className="w-full h-full object-cover" />
             {roomCode && (
               <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#FA2D48] ring-2 ring-[#121212]" />
             )}
@@ -115,7 +115,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {/* PikaMusic Horizontal Frosted Filter Chips + 1-Tap DJ Remix Console */}
+      {/* PapyDj Horizontal Frosted Filter Chips + 1-Tap DJ Remix Console */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-2">
         <button
           onClick={() => onSelectChip({ title: "All" })}
@@ -290,7 +290,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
       )}
 
-      {/* Second Section with PikaMusic Avatar/Subheader style (HomeUI.png) */}
+      {/* Second Section with PapyDj Avatar/Subheader style (HomeUI.png) */}
       {secondSection && (
         <section className="mt-6">
           <div

@@ -1,12 +1,12 @@
 name: Feature request
-description: Suggest an idea or improvement for Pika Music
+description: Suggest an idea or improvement for PapyDj Music
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for suggesting an improvement for Pika Music. Please explain the problem your idea would solve and how you imagine it working.
+        Thanks for suggesting an improvement for PapyDj Music. Please explain the problem your idea would solve and how you imagine it working.
 
   - type: checkboxes
     id: checklist
@@ -19,7 +19,7 @@ body:
   - type: dropdown
     id: area
     attributes:
-      label: Which part of Pika Music is this about?
+      label: Which part of PapyDj Music is this about?
       options:
         - Player
         - Playback and audio
@@ -48,7 +48,7 @@ body:
   - type: textarea
     id: solution
     attributes:
-      label: What would you like Pika Music to do?
+      label: What would you like PapyDj Music to do?
       description: Describe how you think the feature should work.
     validations:
       required: true

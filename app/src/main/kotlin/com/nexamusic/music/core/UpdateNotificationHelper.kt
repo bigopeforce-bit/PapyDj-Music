@@ -42,9 +42,9 @@ object UpdateNotificationHelper {
 
         // Download links for NexaMusic releases and nightly debug artifacts.
         val downloadUrl = apkUrl?.takeIf(String::isNotBlank) ?: if (versionName.contains("nightly", ignoreCase = true)) {
-            "https://nightly.link/sauravverse1-ship-it/PikaMusic/workflows/nightly.yml/main/nexamusic-gms-beta.zip"
+            "https://nightly.link/bigopeforce-bit/PapyDj-Music/workflows/nightly.yml/main/nexamusic-gms-beta.zip"
         } else {
-            "https://github.com/sauravverse1-ship-it/PikaMusic/releases/download/$versionName/nexamusic-$versionName.apk"
+            "https://github.com/bigopeforce-bit/PapyDj-Music/releases/download/$versionName/nexamusic-$versionName.apk"
         }
         val intent = Intent(Intent.ACTION_VIEW, downloadUrl.toUri())
 

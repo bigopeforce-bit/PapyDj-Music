@@ -56,7 +56,7 @@ fun CrashLogsSettingsScreen(navController: NavController) {
         horizontalPadding = 16.dp,
     ) {
         Text(
-            text = "If Pika Music closes unexpectedly, its latest crash report appears here. You can copy it or report the problem to the Pika Music issue tracker.",
+            text = "If PapyDj Music closes unexpectedly, its latest crash report appears here. You can copy it or report the problem to the PapyDj Music issue tracker.",
             style = IosTheme.typography.body,
             color = IosTheme.colors.secondaryLabel,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -97,8 +97,8 @@ fun CrashLogsSettingsScreen(navController: NavController) {
                     IosSettingsItem(
                         icon = painterResource(R.drawable.bug_report),
                         title = { Text("Report on GitHub") },
-                        description = { Text("Open Pika Music issues") },
-                        onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/sauravverse1-ship-it/PikaMusic/issues/new"))) },
+                        description = { Text("Open PapyDj Music issues") },
+                        onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/bigopeforce-bit/PapyDj-Music/issues/new"))) },
                     ),
                 ),
             )
@@ -123,13 +123,13 @@ fun CrashLogsSettingsScreen(navController: NavController) {
 
 private fun copyReport(context: Context, report: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("Pika Music crash report", report))
+    clipboard.setPrimaryClip(ClipData.newPlainText("PapyDj Music crash report", report))
 }
 
 private fun shareReport(context: Context, report: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Pika Music crash report")
+        putExtra(Intent.EXTRA_SUBJECT, "PapyDj Music crash report")
         putExtra(Intent.EXTRA_TEXT, report)
     }
     context.startActivity(Intent.createChooser(send, "Share crash report"))

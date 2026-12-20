@@ -114,7 +114,7 @@ fun AboutScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Pika Music",
+                text = "PapyDj Music",
                 style = AppTheme.typography.displaySmall.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 48.sp,
@@ -157,10 +157,10 @@ fun AboutScreen(
                 IosSettingsItem(
                     icon = rememberVectorPainter(SfSymbols.Monochrome.SFPersonCropCircleBadgeExclamationmark),
                     title = { Text("Saurav Verse") },
-                    description = { Text("Pika Music developer", color = AppTheme.colorScheme.primary) },
+                    description = { Text("PapyDj Music developer", color = AppTheme.colorScheme.primary) },
                     tintIcon = false,
                     iconShape = cookieShape,
-                    onClick = { uriHandler.safeOpenUri(context, "https://github.com/sauravverse1-ship-it") }
+                    onClick = { uriHandler.safeOpenUri(context, "https://github.com/bigopeforce-bit") }
                 )
             )
         )
@@ -174,7 +174,7 @@ fun AboutScreen(
                     icon = rememberVectorPainter(SfSymbols.Monochrome.SFChevronLeftForwardslashChevronRight),
                     title = { Text(stringResource(R.string.github_repository)) },
                     description = { Text(stringResource(R.string.view_source_code)) },
-                    onClick = { uriHandler.safeOpenUri(context, "https://github.com/sauravverse1-ship-it/PikaMusic") }
+                    onClick = { uriHandler.safeOpenUri(context, "https://github.com/bigopeforce-bit/PapyDj-Music") }
                 )
             )
         )
@@ -224,7 +224,7 @@ fun AboutScreen(
                     icon = rememberVectorPainter(SfSymbols.Monochrome.SFTextDocument),
                     title = { Text(stringResource(R.string.license)) },
                     description = { Text("GPL-3.0 • Free Open Source Software") },
-                    onClick = { uriHandler.safeOpenUri(context, "https://github.com/sauravverse1-ship-it/PikaMusic/blob/main/LICENSE") }
+                    onClick = { uriHandler.safeOpenUri(context, "https://github.com/bigopeforce-bit/PapyDj-Music/blob/main/LICENSE") }
                 ),
             )
         )

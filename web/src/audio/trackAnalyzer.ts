@@ -1,5 +1,5 @@
 // Client-side BPM, Key (Camelot), Energy Curve, and Hook/Chorus Detector
-// Inspired by PikaMusic BeatTracker.kt, KeyDetector.kt, and EnergyProfile.kt
+// Inspired by PapyDj BeatTracker.kt, KeyDetector.kt, and EnergyProfile.kt
 
 import type { TrackAnalysis, TrackItem } from "../types";
 

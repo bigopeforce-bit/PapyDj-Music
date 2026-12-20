@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  */
 private const val LYRICS_TIMEOUT_SECONDS = 6L
 
-internal const val LYRICS_AGENT = "Pika Music (https://github.com/sauravverse1-ship-it/PikaMusic)"
+internal const val LYRICS_AGENT = "PapyDj Music (https://github.com/bigopeforce-bit/PapyDj-Music)"
 
 val lyricsJson = Json { ignoreUnknownKeys = true; isLenient = true }
 

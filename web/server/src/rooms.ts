@@ -93,7 +93,7 @@ export function handleRoomSocket(ws: WebSocket) {
         const code = generateCode();
         const room: PartyRoom = {
           code,
-          name: payload?.roomName || "PikaDJ Party Room",
+          name: payload?.roomName || "PapyDj Music Party Room",
           vibe: payload?.vibe || "Party",
           energyVotes: {
             chill: new Set(),

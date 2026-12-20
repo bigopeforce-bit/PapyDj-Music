@@ -1,12 +1,12 @@
-# Pika Music Agent Contribution Guide
+# PapyDj Music Agent Contribution Guide
 
-**Project owner:** Saurav Verse (`@sauravverse1-ship-it`)
+**Project owner:** Saurav Verse (`@bigopeforce-bit`)
 
-This guide is the contribution contract for AI agents working in Pika Music. Read it before exploring or changing code. Use the bundled skills under [`contributor/skills/`](contributor/skills/) when their topic applies. The Android Compose and NexaMusic motion skills are required for UI work.
+This guide is the contribution contract for AI agents working in PapyDj Music. Read it before exploring or changing code. Use the bundled skills under [`contributor/skills/`](contributor/skills/) when their topic applies. The Android Compose and NexaMusic motion skills are required for UI work.
 
 ## Project overview
 
-Pika Music is an open-source Android music player built with Kotlin, Jetpack Compose, Media3, and a custom Liquid Glass visual language. It streams and manages music, provides lyrics and integrations, and supports local and network storage. The UI should feel calm, responsive, accessible, and native to Pika Music.
+PapyDj Music is an open-source Android music player built with Kotlin, Jetpack Compose, Media3, and a custom Liquid Glass visual language. It streams and manages music, provides lyrics and integrations, and supports local and network storage. The UI should feel calm, responsive, accessible, and native to PapyDj Music.
 
 The repository is a Gradle multi-module Android project. Current modules are:
 

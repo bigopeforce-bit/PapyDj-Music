@@ -1,4 +1,4 @@
-// InnerTube music backend adapted from PikaMusic (com.music.innertube & YTPlayerUtils)
+// InnerTube music backend adapted from PapyDj (com.music.innertube & YTPlayerUtils)
 
 export interface ClientConfig {
   clientName: string;

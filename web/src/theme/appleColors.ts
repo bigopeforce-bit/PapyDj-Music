@@ -1,4 +1,4 @@
-// Ported from PikaMusic AppleColors.kt for adaptive album-art background tinting
+// Ported from PapyDj AppleColors.kt for adaptive album-art background tinting
 
 export interface AdaptiveThemeColors {
   pageBg: string;
@@ -36,7 +36,7 @@ function rgbToHex(r: number, g: number, b: number): string {
   );
 }
 
-// Mirrors PikaMusic AppleColors.pageBackground
+// Mirrors PapyDj AppleColors.pageBackground
 function darkenByLuminance(r: number, g: number, b: number): [number, number, number] {
   const y = luminance(r, g, b);
   if (y <= 0.1) return [r, g, b];

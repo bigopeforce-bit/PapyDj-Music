@@ -32,8 +32,8 @@ object NexaIntroTokens {
     const val BODY_SIZE_SP = 17
 
     // Fill these with the project's official URLs before release.
-    const val GITHUB_REPO_URL = "https://github.com/sauravverse1-ship-it/PikaMusic"
-    const val LICENSE_URL = "https://github.com/sauravverse1-ship-it/PikaMusic/blob/main/LICENSE"
+    const val GITHUB_REPO_URL = "https://github.com/bigopeforce-bit/PapyDj-Music"
+    const val LICENSE_URL = "https://github.com/bigopeforce-bit/PapyDj-Music/blob/main/LICENSE"
 
     const val SCREEN_SLIDE_DP = 48
     const val STAGGER_MS = 100L

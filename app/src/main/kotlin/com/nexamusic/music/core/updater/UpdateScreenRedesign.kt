@@ -290,7 +290,7 @@ fun UpdateScreen(navController: NavHostController) {
                     )
 
                     Text(
-                        text = "Pika Music ${current.version.removePrefix("v")} Beta — a major lyrics, interface, playback, and performance update.",
+                        text = "PapyDj Music ${current.version.removePrefix("v")} Beta — a major lyrics, interface, playback, and performance update.",
                         fontFamily = UpdateScreenTokens.BodyFont,
                         fontSize = UpdateScreenTokens.SummarySize,
                         color = palette.secondaryText,
@@ -308,7 +308,7 @@ fun UpdateScreen(navController: NavHostController) {
                 is NexaMusicUpdateStatus.Checking -> {
                     EmptyUpdateState(
                         title = "Checking for updates",
-                        detail = "Looking for the latest Pika Music release.",
+                        detail = "Looking for the latest PapyDj Music release.",
                         palette = palette,
                         loading = true
                     )
@@ -655,7 +655,7 @@ private fun DownloadingHeroState(
 private fun NexaLogo() {
     Icon(
         painter = painterResource(R.drawable.nexamusic_logo_mark),
-        contentDescription = "Pika Music",
+        contentDescription = "PapyDj Music",
         tint = UpdateScreenTokens.HeroInk,
         modifier = Modifier.size(width = 92.dp, height = 92.dp)
     )
@@ -980,7 +980,7 @@ private fun enqueueUpdateDownload(
     release: NexaMusicUpdateStatus.Available
 ) {
     val url = release.apkUrl
-        ?: "https://github.com/sauravverse1-ship-it/PikaMusic/releases/download/${release.version}/nexamusic-${release.version}.apk"
+        ?: "https://github.com/bigopeforce-bit/PapyDj-Music/releases/download/${release.version}/nexamusic-${release.version}.apk"
     val request = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
         .setInputData(
             workDataOf(

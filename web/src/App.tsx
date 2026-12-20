@@ -71,8 +71,8 @@ export default function App() {
 
   // Library: Local files, Starred, History, Spotify Import
   const [localTracks, setLocalTracks] = useState<TrackItem[]>([]);
-  const [starred, setStarred] = useState<TrackItem[]>(() => readStorage("pikadj_starred", []));
-  const [history, setHistory] = useState<TrackItem[]>(() => readStorage("pikadj_history", []));
+  const [starred, setStarred] = useState<TrackItem[]>(() => readStorage("papydj_starred", []));
+  const [history, setHistory] = useState<TrackItem[]>(() => readStorage("papydj_history", []));
   const [spotifyUrl, setSpotifyUrl] = useState("");
   const [spotifyImporting, setSpotifyImporting] = useState(false);
 
@@ -107,7 +107,7 @@ export default function App() {
     if (!t) return;
     setHistory((prev) => {
       const next = [t, ...prev.filter((x) => x.id !== t.id)].slice(0, 40);
-      localStorage.setItem("pikadj_history", JSON.stringify(next));
+      localStorage.setItem("papydj_history", JSON.stringify(next));
       return next;
     });
   }, [currentDeck.track?.id]);
@@ -202,7 +202,7 @@ export default function App() {
     setStarred((prev) => {
       const exists = prev.some((s) => s.id === track.id);
       const next = exists ? prev.filter((s) => s.id !== track.id) : [track, ...prev];
-      localStorage.setItem("pikadj_starred", JSON.stringify(next));
+      localStorage.setItem("papydj_starred", JSON.stringify(next));
       return next;
     });
   };
@@ -300,7 +300,7 @@ export default function App() {
       title: file.name.replace(/\.[^/.]+$/, ""),
       artists: ["Local Audio"],
       durationSec: null,
-      thumbnail: "/pikadj-icon.png",
+      thumbnail: "/papydj-icon.png",
       kind: "song",
       localUrl: URL.createObjectURL(file),
     }));
@@ -323,7 +323,7 @@ export default function App() {
           id: `sp-${Date.now()}`,
           title: data.title || "Spotify Import",
           subtitle: "Imported from Spotify",
-          description: "Resolved via PikaMusic InnerTube backend",
+          description: "Resolved via PapyDj InnerTube backend",
           thumbnail: data.songs[0].thumbnail,
           songs: data.songs,
         });
@@ -738,7 +738,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Spotify Playlist Import (PikaMusic feature) */}
+          {/* Spotify Playlist Import (PapyDj feature) */}
           <div className="liquid-glass-dark rounded-3xl p-4 space-y-2.5">
             <div className="text-xs font-bold flex items-center gap-1.5">
               <Download className="w-3.5 h-3.5 text-emerald-400" />
@@ -891,7 +891,7 @@ export default function App() {
 
           {searchLoading ? (
             <div className="py-10 text-center text-sm text-white/60 animate-pulse">
-              Searching PikaMusic InnerTube...
+              Searching PapyDj InnerTube...
             </div>
           ) : (
             <div className="space-y-1.5">

@@ -8,5 +8,5 @@ import java.util.Calendar
 
 object WrappedConstants {
     val YEAR = Calendar.getInstance().get(Calendar.YEAR)
-    val PLAYLIST_NAME = "Pika Music $YEAR"
+    val PLAYLIST_NAME = "PapyDj Music $YEAR"
 }

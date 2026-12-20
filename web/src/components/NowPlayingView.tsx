@@ -71,7 +71,7 @@ function formatTime(sec: number): string {
 }
 
 const STYLES: { id: TransitionStyle | "AUTO"; label: string }[] = [
-  { id: "AUTO", label: "Auto (PikaDJ)" },
+  { id: "AUTO", label: "Auto (PapyDj Music)" },
   { id: "REVERB_BLOOM", label: "Reverb Bloom" },
   { id: "DELAY_BLEND", label: "Delay Blend" },
   { id: "ECHO_FREEZE", label: "Echo Freeze" },
@@ -267,13 +267,13 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
           onClick={() => (onOpenFullSettings ? onOpenFullSettings() : setShowSettings(true))}
           className="ios-press w-9 h-9 rounded-full liquid-glass flex items-center justify-center"
           aria-label="Settings"
-          title="PikaDJ Settings"
+          title="PapyDj Music Settings"
         >
           <Settings className="w-4 h-4" />
         </button>
       </div>
 
-      {/* MODE 1: PikaMusic PlayingUI.png */}
+      {/* MODE 1: PapyDj PlayingUI.png */}
       {topMode === "song" && track && (
         <div className="max-w-md mx-auto">
           <div className="relative -mt-14 h-[46vh] sm:h-[420px] w-full overflow-hidden">
@@ -459,7 +459,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
               >
                 <Radio className={`w-4 h-4 ${roomCode ? "text-[#FA2D48]" : ""}`} />
                 <span className="text-[10px] mt-0.5 font-medium">
-                  {roomCode ? `Room ${roomCode}` : sleepRemainingSec ? `Sleep ${Math.ceil(sleepRemainingSec / 60)}m` : "PikaDJ Audio"}
+                  {roomCode ? `Room ${roomCode}` : sleepRemainingSec ? `Sleep ${Math.ceil(sleepRemainingSec / 60)}m` : "PapyDj Music Audio"}
                 </span>
               </button>
 
@@ -547,7 +547,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         </div>
       )}
 
-      {/* MODE 2: PikaMusic Video Mode */}
+      {/* MODE 2: PapyDj Video Mode */}
       {topMode === "video" && track && (
         <div className="mt-6 px-4 max-w-2xl mx-auto space-y-4">
           {track.localUrl ? (
@@ -854,7 +854,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
               {lastMixUrl && !isRecording && (
                 <a
                   href={lastMixUrl}
-                  download={`PikaDJ_Mix_${Date.now()}.webm`}
+                  download={`PapyDj_Mix_${Date.now()}.webm`}
                   className="px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold"
                 >
                   Download Mix
@@ -938,7 +938,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
         </div>
       )}
 
-      {/* Full PikaMusic Settings Modal: Transitions / 10-Band EQ / Sleep Timer / Liquid Glass */}
+      {/* Full PapyDj Settings Modal: Transitions / 10-Band EQ / Sleep Timer / Liquid Glass */}
       {showSettings && (
         <div
           className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
@@ -1083,7 +1083,7 @@ export const NowPlayingView: React.FC<NowPlayingViewProps> = ({
               <div className="space-y-4">
                 <div className="text-xs text-white/65 flex items-center gap-1.5">
                   <Sliders className="w-3.5 h-3.5 text-[#FA2D48]" />
-                  PikaMusic Liquid Glass Surface Tuning
+                  PapyDj Liquid Glass Surface Tuning
                 </div>
                 <div>
                   <div className="flex justify-between text-xs text-white/70 mb-1">

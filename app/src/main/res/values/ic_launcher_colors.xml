@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Shared crimson background for Pika Music launcher-icon variants. -->
+    <!-- Shared crimson background for PapyDj Music launcher-icon variants. -->
     <color name="ic_launcher_tile">#C80815</color>
 </resources>

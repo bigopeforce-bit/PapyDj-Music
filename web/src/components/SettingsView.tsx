@@ -42,7 +42,7 @@ const EQ_PRESETS: Record<string, number[]> = {
 };
 
 const STYLES: { id: TransitionStyle | "AUTO"; label: string; desc: string }[] = [
-  { id: "AUTO", label: "Auto-DJ (PikaDJ)", desc: "Adaptive phrase, key & beat-matched transitions" },
+  { id: "AUTO", label: "Auto-DJ (PapyDj Music)", desc: "Adaptive phrase, key & beat-matched transitions" },
   { id: "REVERB_BLOOM", label: "Reverb Bloom", desc: "Lush hall wash across phrase handoff" },
   { id: "DELAY_BLEND", label: "Delay Blend", desc: "Tempo-locked ping-pong echo bridge" },
   { id: "ECHO_FREEZE", label: "Echo Freeze", desc: "Stalls outgoing delay feedback while dropping next track" },
@@ -78,12 +78,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     transitions: "Song Transitions & DJ",
     eq: "Equalizer",
     playback: "Player & Audio",
-    about: "About PikaDJ",
+    about: "About PapyDj Music",
   };
 
   return (
     <div className="pb-40 px-4 sm:px-6 max-w-2xl mx-auto pt-4 animate-apple-page">
-      {/* PikaMusic iOS Top Header */}
+      {/* PapyDj iOS Top Header */}
       <div className="flex items-center gap-2 mb-3">
         <button
           onClick={() => (subPage === "hub" ? onBack() : setSubPage("hub"))}
@@ -156,15 +156,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
 
-          {/* Core PikaMusic Settings Group */}
+          {/* Core PapyDj Settings Group */}
           {(matches("appearance theme liquid glass blur") ||
             matches("equalizer eq bass bands") ||
             matches("player audio sleep timer volume") ||
             matches("storage cache clear") ||
-            matches("about pikadj version")) && (
+            matches("about papydj version")) && (
             <div>
               <div className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
-                Player &amp; Design (PikaMusic)
+                Player &amp; Design (PapyDj)
               </div>
               <div className="rounded-[20px] bg-[#1C1C1E]/90 border border-white/10 overflow-hidden divide-y divide-white/[0.07]">
                 {matches("appearance theme liquid glass blur") && (
@@ -211,12 +211,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }}
                   />
                 )}
-                {matches("about pikadj version") && (
+                {matches("about papydj version") && (
                   <SettingRow
                     icon={<Info className="w-4 h-4 text-white" />}
                     iconBg="bg-zinc-600"
-                    title="About PikaDJ"
-                    subtitle="v1.0.0 · PikaMusic UI + Dual-Deck Remix Engine"
+                    title="About PapyDj Music"
+                    subtitle="v1.0.0 · PapyDj UI + Dual-Deck Remix Engine"
                     onClick={() => setSubPage("about")}
                   />
                 )}
@@ -412,13 +412,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {subPage === "about" && (
         <div className="rounded-[20px] bg-[#1C1C1E]/90 border border-white/10 p-6 text-center space-y-3">
           <img
-            src="/pikadj-icon.png"
-            alt="PikaDJ"
+            src="/papydj-icon.png"
+            alt="PapyDj Music"
             className="w-20 h-20 rounded-[22px] mx-auto shadow-xl border border-white/15"
           />
-          <div className="text-xl font-extrabold">PikaDJ</div>
+          <div className="text-xl font-extrabold">PapyDj Music</div>
           <div className="text-xs text-white/60">
-            Built directly on PikaMusic&apos;s Liquid Glass architecture &amp; InnerTube engine,
+            Built directly on PapyDj&apos;s Liquid Glass architecture &amp; InnerTube engine,
             enhanced with Dual-Deck Pro DJ mixing, beat loops, 4 hot cues, live FX &amp; recording.
           </div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[11px] font-semibold text-white/80">

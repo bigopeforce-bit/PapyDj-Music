@@ -137,7 +137,7 @@ class AxionEqViewModel @Inject constructor(
     }
 
     private fun tuningProfile() = SavedEQProfile(
-        id = "vivi_tuning", name = "Custom tuning", deviceModel = "Pika Music Equalizer",
+        id = "vivi_tuning", name = "Custom tuning", deviceModel = "PapyDj Music Equalizer",
         bands = _bands.value, preamp = _preamp.value,
     )
 

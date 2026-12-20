@@ -655,7 +655,7 @@ fun DiscordSettings(
                         IosSettingsItem(
                             title = { Text(stringResource(R.string.discord_button_2)) },
                             description = {
-                                Text(button2Text.ifEmpty { "Visit Pika Music" })
+                                Text(button2Text.ifEmpty { "Visit PapyDj Music" })
                             },
                             trailingContent = {
                                 Switch(
@@ -876,16 +876,16 @@ fun RichPresence(
             if (button2Visible) {
                 val resolvedButton2 = if (song != null) {
                     DiscordRPC.resolveVariables(
-                        button2Text.ifEmpty { "Visit Pika Music" }, song
+                        button2Text.ifEmpty { "Visit PapyDj Music" }, song
                     )
                 } else {
-                    button2Text.ifEmpty { "Visit Pika Music" }
+                    button2Text.ifEmpty { "Visit PapyDj Music" }
                 }
                 OutlinedButton(
                     onClick = {
                         val intent = Intent(
                             Intent.ACTION_VIEW,
-                            "https://github.com/sauravverse1-ship-it/PikaMusic".toUri()
+                            "https://github.com/bigopeforce-bit/PapyDj-Music".toUri()
                         )
                         context.startActivity(intent)
                     },

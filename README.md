@@ -1,31 +1,29 @@
 <div align="center">
-  <img src="assets/pikadj-icon.png" width="220" alt="PikaDJ icon">
-  <h1>PikaDJ</h1>
+  <img src="assets/papydj-icon.png" width="220" alt="PapyDj Music icon">
+  <h1>PapyDj Music</h1>
   <p><strong>AI Auto-DJ Party Mixer &amp; Android Music Player by Saurav Verse — Hook-First Remix Playback, Beat-Matched Crossfades, Dual-Deck Console &amp; Liquid Glass UI.</strong></p>
   <p>
-    <a href="https://sauravverse1-ship-it.github.io/PikaDJ/">
-      <img src="https://img.shields.io/badge/Website-PikaDJ-38BDF8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="PikaDJ Website">
+    <a href="https://bigopeforce-bit.github.io/PapyDj-Music/">
+      <img src="https://img.shields.io/badge/Website-PapyDj Music-38BDF8?style=for-the-badge&logo=googlechrome&logoColor=white" alt="PapyDj Music Website">
     </a>
-    <a href="https://github.com/sauravverse1-ship-it/PikaDJ/releases/latest">
-      <img src="https://img.shields.io/github/v/release/sauravverse1-ship-it/PikaDJ?display_name=tag&style=for-the-badge&color=FA2D48&logo=android&logoColor=white" alt="Latest PikaDJ Release">
+    <a href="https://github.com/bigopeforce-bit/PapyDj-Music/releases/latest">
+      <img src="https://img.shields.io/github/v/release/bigopeforce-bit/PapyDj-Music?display_name=tag&style=for-the-badge&color=FA2D48&logo=android&logoColor=white" alt="Latest PapyDj Music Release">
     </a>
-    <a href="https://github.com/sauravverse1-ship-it/PikaDJ/releases">
-      <img src="https://img.shields.io/github/downloads/sauravverse1-ship-it/PikaDJ/total?label=Downloads&style=for-the-badge&logo=github&logoColor=white" alt="Total PikaDJ Downloads">
+    <a href="https://github.com/bigopeforce-bit/PapyDj-Music/releases">
+      <img src="https://img.shields.io/github/downloads/bigopeforce-bit/PapyDj-Music/total?label=Downloads&style=for-the-badge&logo=github&logoColor=white" alt="Total PapyDj Music Downloads">
     </a>
-    <a href="https://github.com/sauravverse1-ship-it/PikaDJ/actions">
-      <img src="https://img.shields.io/github/actions/workflow/status/sauravverse1-ship-it/PikaDJ/build.yml?style=for-the-badge&label=APK%20Build&logo=githubactions&logoColor=white" alt="Build Status">
+    <a href="https://github.com/bigopeforce-bit/PapyDj-Music/actions">
+      <img src="https://img.shields.io/github/actions/workflow/status/bigopeforce-bit/PapyDj-Music/build.yml?style=for-the-badge&label=APK%20Build&logo=githubactions&logoColor=white" alt="Build Status">
     </a>
-    <a href="https://github.com/sauravverse1-ship-it/PikaDJ/blob/main/LICENSE">
+    <a href="https://github.com/bigopeforce-bit/PapyDj-Music/blob/main/LICENSE">
       <img src="https://img.shields.io/badge/License-GPL--3.0-1C1C1E?style=for-the-badge" alt="GPL-3.0">
     </a>
   </p>
 </div>
 
-**PikaDJ** merges **[Pika Music](https://github.com/sauravverse1-ship-it/PikaMusic)**'s authentic Jetpack Compose + `hig/` Liquid Glass interface, `AppleColors`/`AppleTokens` theming, Media3 engine, and InnerTube music backend with autonomous Auto-DJ beat/key mixing, Hook-First playback, and a Dual-Deck DJ console.
+**PapyDj Music** combines Jetpack Compose + `hig/` Liquid Glass interface, `AppleColors`/`AppleTokens` theming, Media3 engine, and InnerTube music backend with autonomous Auto-DJ beat/key mixing, Hook-First playback, and a Dual-Deck DJ console.
 
-- **Official Website &amp; App Page:** [https://sauravverse1-ship-it.github.io/PikaDJ/](https://sauravverse1-ship-it.github.io/PikaDJ/)
-- **Companion Standard Player:** **[Pika Music](https://github.com/sauravverse1-ship-it/PikaMusic)** ([Website](https://sauravverse1-ship-it.github.io/PikaMusic/))
-
+- **Official Website &amp; App Page:** [https://bigopeforce-bit.github.io/PapyDj-Music/](https://bigopeforce-bit.github.io/PapyDj-Music/)
 ---
 
 ## Full Features Review
@@ -50,7 +48,7 @@
 - **One-Tap Party Set Presets & Prompt Builder:** Generate full harmonic playlists inside **AI DJ Set** (`AiDjSetBuilder`) and reorder queues by Camelot key & BPM (`AUTO-SORT`).
 
 ### 5. Liquid Glass UI, Audio Engine & Connectivity
-- **PikaMusic Liquid Glass Interface:** Built with custom Cupertino primitives (`hig/`), adaptive `AppleColors` artwork chrome, `DEFAULT` / `WAVY` / `SLIM` / `WAVEFORM` seekbars, floating tab bar, Player V2, and DIY player theming.
+- **PapyDj Liquid Glass Interface:** Built with custom Cupertino primitives (`hig/`), adaptive `AppleColors` artwork chrome, `DEFAULT` / `WAVY` / `SLIM` / `WAVEFORM` seekbars, floating tab bar, Player V2, and DIY player theming.
 - **InnerTube Streaming + Offline Library:** Multi-client InnerTube resolver with `ChunkedDataSource` caching, offline downloads, Android Auto (`MusicService`), local storage scanner, parametric EQ (`CustomEqualizerAudioProcessor`), bit-perfect audio mode, spatial audio (`SpatialAudioProcessor`), and loudness watchdog.
 - **Lyrics, Canvas & Third-Party Integrations:** Synchronized & word-timed TTML/LRC lyrics (`lyrics/`), animated canvas artwork (`canvas/`), **Spotify** playlist import (`spotify/`), **Listen Together** party sync rooms (`listen-together-server/`), **SMB / WebDAV** network shares (`network-storage/`), **Discord Rich Presence**, **Last.fm / ListenBrainz** scrobbling, and song recognition (`integrations/`).
 - **Companion Web DJ Studio (`web/`):** Express + WebSocket + React/Vite Web Audio dual-deck DJ web studio in `web/`.
@@ -60,28 +58,28 @@
 ## Screenshots
 
 <div align="center">
-  <img src="screenshots/DjConsoleUI.jpg" width="30%" alt="PikaDJ Remix Console screen">
-  <img src="screenshots/DjNowPlayingUI.jpg" width="30%" alt="PikaDJ Now Playing screen with DJ Console">
-  <img src="screenshots/AiDjMixUI.jpg" width="30%" alt="PikaDJ AI DJ Mix screen">
+  <img src="screenshots/DjConsoleUI.jpg" width="30%" alt="PapyDj Music Remix Console screen">
+  <img src="screenshots/DjNowPlayingUI.jpg" width="30%" alt="PapyDj Music Now Playing screen with DJ Console">
+  <img src="screenshots/AiDjMixUI.jpg" width="30%" alt="PapyDj Music AI DJ Mix screen">
 </div>
 
 <br>
 
 <div align="center">
-  <img src="screenshots/HomeUI.png" width="30%" alt="PikaDJ Home screen">
-  <img src="screenshots/AlbumUI.png" width="30%" alt="PikaDJ Album screen">
-  <img src="screenshots/PlayingUI.png" width="30%" alt="PikaDJ Now Playing screen">
+  <img src="screenshots/HomeUI.png" width="30%" alt="PapyDj Music Home screen">
+  <img src="screenshots/AlbumUI.png" width="30%" alt="PapyDj Music Album screen">
+  <img src="screenshots/PlayingUI.png" width="30%" alt="PapyDj Music Now Playing screen">
 </div>
 
 ---
 
-## Download PikaDJ APK
+## Download PapyDj Music APK
 
-**[Download the Latest Signed PikaDJ Android APK](https://github.com/sauravverse1-ship-it/PikaDJ/releases/latest)** | **[View All Releases](https://github.com/sauravverse1-ship-it/PikaDJ/releases)**
+**[Download the Latest Signed PapyDj Music Android APK](https://github.com/bigopeforce-bit/PapyDj-Music/releases/latest)** | **[View All Releases](https://github.com/bigopeforce-bit/PapyDj-Music/releases)**
 
-Open the Releases page, choose the latest version (e.g., `v1.0.0.17`), and download `pikadj-<version>.apk` from **Assets**.
+Open the Releases page, choose the latest version (e.g., `v1.0.0.17`), and download `papydj-<version>.apk` from **Assets**.
 
-The **Downloads** badge at the top tracks the total number of release-asset downloads across all PikaDJ GitHub releases. Supports Android 8.0 (API 26) and later (`com.pikadj.music`).
+The **Downloads** badge at the top tracks the total number of release-asset downloads across all PapyDj Music GitHub releases. Supports Android 8.0 (API 26) and later (`com.papydj.music`).
 
 ---
 
@@ -106,10 +104,10 @@ The **Downloads** badge at the top tracks the total number of release-asset down
 
 ## Frequently Asked Questions
 
-- **How do I download PikaDJ APK for Android?** Open the [Latest Release](https://github.com/sauravverse1-ship-it/PikaDJ/releases/latest) or [sauravverse1-ship-it.github.io/PikaDJ](https://sauravverse1-ship-it.github.io/PikaDJ/) and download `pikadj-<version>.apk` (Android 8.0+ / API 26+).
-- **What is Hook-First Remix Playback in PikaDJ?** PikaDJ automatically skips slow intros into each song's high-energy hook/chorus for a selectable `45s`, `65s`, `85s`, `105s`, or `Full Song` duration, highlighted directly on every seekbar style with a live countdown badge.
+- **How do I download PapyDj Music APK for Android?** Open the [Latest Release](https://github.com/bigopeforce-bit/PapyDj-Music/releases/latest) or [bigopeforce-bit.github.io/PapyDj-Music](https://bigopeforce-bit.github.io/PapyDj-Music/) and download `papydj-<version>.apk` (Android 8.0+ / API 26+).
+- **What is Hook-First Remix Playback in PapyDj Music?** PapyDj Music automatically skips slow intros into each song's high-energy hook/chorus for a selectable `45s`, `65s`, `85s`, `105s`, or `Full Song` duration, highlighted directly on every seekbar style with a live countdown badge.
 - **Can I switch back to normal full-song playback?** Yes — toggle **DJ Remix Mode** off in the DJ Console or **Settings -> Song Transitions** to resume normal full-track playback while keeping all DJ Console and AI DJ Set shortcuts accessible.
 
 ## License
 
-Distributed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE). Built on top of [PikaMusic](https://github.com/sauravverse1-ship-it/PikaMusic).
+Distributed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE).

@@ -1,4 +1,4 @@
-name: PikaDJ Build & APK Release
+name: PapyDj Music Build & APK Release
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build_release:
-    name: Build PikaDJ Universal APK
+    name: Build PapyDj Music Universal APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: pikadj-persistent-debug-keystore-v1
+          key: papydj-persistent-debug-keystore-v1
 
       - name: Generate debug.keystore if needed
         run: |
@@ -54,7 +54,7 @@ jobs:
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=PikaDJ Release,O=PikaDJ,C=US"
+              -dname "CN=PapyDj Music Release,O=PapyDj Music,C=US"
           fi
 
       - name: Compute Build Version
@@ -88,7 +88,7 @@ jobs:
             --no-configuration-cache --console=plain --warning-mode summary -x lint
           )
           ./gradlew "${GRADLE_ARGS[@]}" || ./gradlew "${GRADLE_ARGS[@]}"
-          cp app/build/outputs/apk/universalGms/release/*.apk "pikadj-${VERSION_NAME}.apk"
+          cp app/build/outputs/apk/universalGms/release/*.apk "papydj-${VERSION_NAME}.apk"
 
       - name: Build Origin Island Release APK (com.netease.cloudmusic)
         run: |
@@ -102,15 +102,15 @@ jobs:
             --no-configuration-cache --console=plain --warning-mode summary -x lint
           )
           ./gradlew "${GRADLE_ARGS[@]}" || ./gradlew "${GRADLE_ARGS[@]}"
-          cp app/build/outputs/apk/universalGms/release/*.apk "pikadj-${VERSION_NAME}-origin-island.apk"
+          cp app/build/outputs/apk/universalGms/release/*.apk "papydj-${VERSION_NAME}-origin-island.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pikadj-${{ steps.version.outputs.version_name }}
+          name: papydj-${{ steps.version.outputs.version_name }}
           path: |
-            pikadj-${{ steps.version.outputs.version_name }}.apk
-            pikadj-${{ steps.version.outputs.version_name }}-origin-island.apk
+            papydj-${{ steps.version.outputs.version_name }}.apk
+            papydj-${{ steps.version.outputs.version_name }}-origin-island.apk
 
       - name: Publish GitHub Release
         env:
@@ -118,14 +118,14 @@ jobs:
         run: |
           VERSION_NAME="${{ steps.version.outputs.version_name }}"
           TAG="v${VERSION_NAME}"
-          TITLE="PikaDJ ${TAG}"
-          APK_FILE="pikadj-${VERSION_NAME}.apk"
-          OI_APK="pikadj-${VERSION_NAME}-origin-island.apk"
-          cat > /tmp/pikadj_notes.md <<EOF
-          ## 🎧 PikaDJ ${TAG} — What's New
+          TITLE="PapyDj Music ${TAG}"
+          APK_FILE="papydj-${VERSION_NAME}.apk"
+          OI_APK="papydj-${VERSION_NAME}-origin-island.apk"
+          cat > /tmp/papydj_notes.md <<EOF
+          ## 🎧 PapyDj Music ${TAG} — What's New
 
           ### 📦 Downloads (Choose Your Version)
-          - **Standard APK:** \`${APK_FILE}\` — Package \`com.pikadj.music\`
+          - **Standard APK:** \`${APK_FILE}\` — Package \`com.papydj.music\`
           - **Origin Island Version APK:** \`${OI_APK}\` — Package \`com.netease.cloudmusic\` (for **OriginOS Island** live-activity support)
 
           ### ✨ 12 Real-Time Sound Effects (DSP)
@@ -154,12 +154,12 @@ jobs:
           🔗 Commit \`${GITHUB_SHA::7}\`
           EOF
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file /tmp/pikadj_notes.md
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file /tmp/papydj_notes.md
             gh release upload "$TAG" "$APK_FILE" "$OI_APK" --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" "$APK_FILE" "$OI_APK" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "$TITLE" \
-              --notes-file /tmp/pikadj_notes.md
+              --notes-file /tmp/papydj_notes.md
           fi

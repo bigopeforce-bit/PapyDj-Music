@@ -66,7 +66,7 @@ class DjMixTapeRecorder {
         val dir = resolveMixDir(context)
 
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val file = File(dir, "PikaDJ_Mix_$stamp.wav")
+        val file = File(dir, "PapyDj_Mix_$stamp.wav")
         return@synchronized runCatching {
             val fos = BufferedOutputStream(FileOutputStream(file))
             fos.write(ByteArray(44))
@@ -202,7 +202,7 @@ class DjMixTapeRecorder {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(Intent.createChooser(intent, "Share PikaDJ Mix").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent.createChooser(intent, "Share PapyDj Mix").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
@@ -289,11 +289,11 @@ class DjMixTapeRecorder {
         runCatching {
             File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
-                "PikaDJ Mixes"
+                "PapyDj Mixes"
             ).apply { mkdirs() }.takeIf { it.exists() && it.canWrite() }
         }.getOrNull() ?: File(
             context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir,
-            "PikaDJ Mixes"
+            "PapyDj Mixes"
         ).apply { mkdirs() }
 
     fun stopRecording(): String? = synchronized(lock) {

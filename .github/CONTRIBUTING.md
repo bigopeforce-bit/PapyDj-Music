@@ -1,6 +1,6 @@
-# Contributing to Pika Music
+# Contributing to PapyDj Music
 
-Thanks for helping with Pika Music. This guide describes how the project is laid out, how to build it, and how issues and pull requests are handled. If something here is out of date, please send a pull request that fixes it.
+Thanks for helping with PapyDj Music. This guide describes how the project is laid out, how to build it, and how issues and pull requests are handled. If something here is out of date, please send a pull request that fixes it.
 
 By taking part you agree to follow the [Code of Conduct](../CODE_OF_CONDUCT.md).
 
@@ -56,8 +56,8 @@ Keep a change inside one module when you can. Features should talk to each other
 
 ## Finding something to work on
 
-- Issues labelled [`good first issue`](https://github.com/sauravverse1-ship-it/PikaMusic/labels/good%20first%20issue) or [`help wanted`](https://github.com/sauravverse1-ship-it/PikaMusic/labels/help%20wanted) are a good place to start.
-- For anything large, open an issue or ask in [Discussions](https://github.com/sauravverse1-ship-it/PikaMusic/discussions) first, so we agree on the approach before you spend time on it.
+- Issues labelled [`good first issue`](https://github.com/bigopeforce-bit/PapyDj-Music/labels/good%20first%20issue) or [`help wanted`](https://github.com/bigopeforce-bit/PapyDj-Music/labels/help%20wanted) are a good place to start.
+- For anything large, open an issue or ask in [Discussions](https://github.com/bigopeforce-bit/PapyDj-Music/discussions) first, so we agree on the approach before you spend time on it.
 
 ## Issues and labels
 
@@ -79,7 +79,7 @@ The maintainer triages every issue with labels:
 | `status: in progress` | Someone is working on it. |
 | `status: fixed in nightly` | Fixed in the latest nightly, not yet in stable. |
 
-Please test against the latest [nightly build](https://github.com/sauravverse1-ship-it/PikaMusic/releases/tag/2.0.0-nightly) before reporting. Issues with no activity for 60 days are marked stale and closed a week later.
+Please test against the latest [nightly build](https://github.com/bigopeforce-bit/PapyDj-Music/releases/tag/2.0.0-nightly) before reporting. Issues with no activity for 60 days are marked stale and closed a week later.
 
 ## Branches and commits
 
@@ -118,4 +118,4 @@ Please do not open a public issue for a vulnerability. Follow [SECURITY.md](../S
 
 ## Questions
 
-Ask in [Discussions](https://github.com/sauravverse1-ship-it/PikaMusic/discussions).
+Ask in [Discussions](https://github.com/bigopeforce-bit/PapyDj-Music/discussions).

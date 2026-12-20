@@ -38,7 +38,7 @@ export const PartyRoomView: React.FC<PartyRoomViewProps> = ({
             Party Room
           </h1>
           <p className="text-sm text-white/60 mt-1">
-            Powered by PikaMusic Listen Together — share a room code so friends can request tracks and vote on party energy.
+            Powered by PapyDj Listen Together — share a room code so friends can request tracks and vote on party energy.
           </p>
         </div>
 

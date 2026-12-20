@@ -182,7 +182,7 @@ sh.exe.stackdump
 skills-lock.json
 renovate.json
 
-# PikaDJ Web Studio build artifacts
+# PapyDj Music Web Studio build artifacts
 web/node_modules/
 web/dist/
 web/dist-server/

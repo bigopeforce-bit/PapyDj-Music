@@ -1,19 +1,19 @@
 name: Bug report
-description: Report a problem with Pika Music
+description: Report a problem with PapyDj Music
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve Pika Music. Please provide as much detail as you can so the issue can be reproduced and fixed.
+        Thanks for helping improve PapyDj Music. Please provide as much detail as you can so the issue can be reproduced and fixed.
 
   - type: checkboxes
     id: checklist
     attributes:
       label: Before you submit
       options:
-        - label: I'm using the latest available Pika Music release, or the problem also happens on the latest beta.
+        - label: I'm using the latest available PapyDj Music release, or the problem also happens on the latest beta.
           required: true
         - label: I searched the existing issues and this isn't a duplicate.
           required: true
@@ -55,7 +55,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Open Pika Music
+        1. Open PapyDj Music
         2. Tap ...
         3. See the problem
     validations:
@@ -74,7 +74,7 @@ body:
   - type: input
     id: app-version
     attributes:
-      label: Pika Music version
+      label: PapyDj Music version
       description: Enter the version shown in the app's About screen or on the release you installed.
       placeholder: "0.1.0-beta.2"
     validations:

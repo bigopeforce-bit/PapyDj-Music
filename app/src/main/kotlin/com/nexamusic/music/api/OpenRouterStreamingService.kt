@@ -143,7 +143,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                 if (apiKey.isNotBlank()) addHeader("Authorization", "Bearer ${apiKey.trim()}")
             }
             .addHeader("Content-Type", "application/json")
-            .addHeader("HTTP-Referer", "https://github.com/sauravverse1-ship-it/PikaMusic")
+            .addHeader("HTTP-Referer", "https://github.com/bigopeforce-bit/PapyDj-Music")
             .addHeader("X-Title", "nexamusic")
             .post(jsonBody.toString().toRequestBody(JSON))
             .build()

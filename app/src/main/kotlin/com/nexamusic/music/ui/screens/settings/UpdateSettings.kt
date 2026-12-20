@@ -111,13 +111,13 @@ fun UpdateSettings(
                                 color = AppTheme.colorScheme.error
                             )
                         } else {
-                            Text("Pika Music is up to date")
+                            Text("PapyDj Music is up to date")
                         }
                     },
                     onClick = {
                         val isFoss = !BuildConfig.CAST_AVAILABLE
                         if (isFoss) {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/sauravverse1-ship-it/PikaMusic"))
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/bigopeforce-bit/PapyDj-Music"))
                             context.startActivity(intent)
                         } else {
                             navController.navigate("update")

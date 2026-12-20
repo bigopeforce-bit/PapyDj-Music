@@ -152,7 +152,7 @@ class DjRemixDeckController(
     private val _state = MutableStateFlow(DjConsoleState())
     val state: StateFlow<DjConsoleState> = _state.asStateFlow()
 
-    private val cuePrefs by lazy { context.getSharedPreferences("pikadj_hotcues", Context.MODE_PRIVATE) }
+    private val cuePrefs by lazy { context.getSharedPreferences("papydj_hotcues", Context.MODE_PRIVATE) }
     private val samplerSynth = DjSamplerSynth(scope) { pcm -> mixRecorder.mixExternalMonoPcm(pcm) }
     private val hotCueStore = HashMap<String, MutableList<HotCuePoint?>>()
     private val tapeStopJobs = HashMap<DeckId, Job>()

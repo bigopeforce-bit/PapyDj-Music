@@ -1,4 +1,4 @@
-// Ported from PikaMusic DjMixPlanner.kt, MusicalKey.kt, TransitionSelector.kt, and DjSetOrderer.kt
+// Ported from PapyDj DjMixPlanner.kt, MusicalKey.kt, TransitionSelector.kt, and DjSetOrderer.kt
 
 import type { DjMixTier, TrackAnalysis, TrackItem, TransitionStyle } from "../types";
 
