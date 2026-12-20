@@ -149,7 +149,7 @@ fun V2OptionsMenu(
                 IosMenuItem(stringResource(R.string.v2_menu_view_credits), icon = glyph(SfSymbols.Monochrome.SFInfoCircle), onClick = onViewCredits),
                 IosMenuItem(stringResource(R.string.v2_menu_share_lyrics), icon = glyph(SfSymbols.Monochrome.SFQuoteBubble), onClick = onShareLyrics),
             )),
-            IosMenuSection(listOf(
+            IosMenuSection(listOfNotNull(
                 IosMenuItem(
                     title = "DJ Remix Console",
                     description = if (com.nexamusic.music.utils.rememberPreference(com.nexamusic.music.constants.RemixConsoleEnabledKey, true).value) {
