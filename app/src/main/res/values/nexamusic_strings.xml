@@ -521,6 +521,7 @@
 
     <!-- Ambient Mode -->
     <string name="ambient_mode">Ambient Mode</string>
+    <string name="stop_after_current">Stop after this song</string>
 
     <!-- AI Playlist Modify -->
     <string name="modify_with_ai">Modify with AI</string>

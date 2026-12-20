@@ -2720,6 +2720,13 @@ class MusicService :
     @Volatile private var cachedDisableLoadMoreWhenRepeatAll = false
     @Volatile private var cachedPersistentQueue = true
 
+    private val _stopAfterCurrent = MutableStateFlow(false)
+    val stopAfterCurrent: kotlinx.coroutines.flow.StateFlow<Boolean> = _stopAfterCurrent.asStateFlow()
+
+    fun toggleStopAfterCurrent() {
+        _stopAfterCurrent.value = !_stopAfterCurrent.value
+    }
+
     override fun onMediaItemTransition(
         mediaItem: MediaItem?,
         reason: Int,
@@ -2747,6 +2754,18 @@ class MusicService :
                 "prevTrackedIndex=$previousMediaItemIndex mediaItemCount=${player.mediaItemCount} " +
                 "repeatMode=${player.repeatMode} shuffle=${player.shuffleModeEnabled}"
         )
+        // "Stop after this song": catch the auto-advance to the next item, pause,
+        // and return to the finished track so playback stops at the end of it.
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+            _stopAfterCurrent.value &&
+            previousMediaItemIndex != C.INDEX_UNSET &&
+            previousMediaItemIndex != player.currentMediaItemIndex
+        ) {
+            _stopAfterCurrent.value = false
+            player.pause()
+            player.seekTo(previousMediaItemIndex, 0L)
+            Timber.tag(TAG).d("STOP_AFTER_CURRENT: paused at end of $previousMediaItemIndex")
+        }
         // Force Repeat One if the player ignored it and auto-advanced
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
             val repeatMode = cachedRepeatMode

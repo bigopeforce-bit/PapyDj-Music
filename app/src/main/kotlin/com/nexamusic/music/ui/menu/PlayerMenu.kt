@@ -130,6 +130,7 @@ fun PlayerMenu(
     val database = LocalDatabase.current.get()
     val playerConnection = LocalPlayerConnection.current ?: return
     val sleepTimer = rememberSleepTimerState(playerConnection)
+    val stopAfterCurrent by playerConnection.service.stopAfterCurrent.collectAsState(initial = false)
     SleepTimerDialogHost(playerConnection, sleepTimer)
     var showAudioDevices by remember { mutableStateOf(false) }
     if (showAudioDevices) AudioDeviceMenu(onDismiss = { showAudioDevices = false })
@@ -600,6 +601,23 @@ fun PlayerMenu(
                                     mediaMetadata.artists.joinToString { it.name },
                                     mediaMetadata.duration
                                 )
+                                onDismiss()
+                            }
+                        )
+                    )
+                    add(
+                        IosMenuItemData(
+                            title = { Text(text = stringResource(R.string.stop_after_current)) },
+                            description = {
+                                Text(
+                                    text = if (stopAfterCurrent) "On — playback stops when this song ends" else "Off"
+                                )
+                            },
+                            icon = {
+                                SymbolIcon(symbol = sf("stop.circle"), contentDescription = null, size = 24.dp)
+                            },
+                            onClick = {
+                                playerConnection.service.toggleStopAfterCurrent()
                                 onDismiss()
                             }
                         )
