@@ -1,5 +1,6 @@
 package com.nexamusic.music.playback.smart
 
+import android.app.ActivityManager
 import android.content.Context
 import android.media.MediaDataSource
 import android.net.Uri
@@ -38,6 +39,14 @@ object StemSeparator {
 
     const val MAX_SECONDS = 12 * 60 // the whole track is decoded into memory
 
+    /** Rough peak RAM for decoding + resampling + spectrogram copies. */
+    private fun canAffordSeparation(context: Context, durationSeconds: Int): Boolean {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return true
+        val rate = VocalSpectrogram.sampleRate.toLong()
+        val estimatedMb = (durationSeconds.toLong() * rate * 4L * 2L * 3L) / (1024L * 1024L)
+        return estimatedMb < manager.memoryClass * 0.6
+    }
+
     fun separate(
         context: Context,
         id: String,
@@ -47,6 +56,10 @@ object StemSeparator {
         isCurrent: () -> Boolean,
     ): Boolean {
         if (durationSeconds > MAX_SECONDS) return false
+        if (!canAffordSeparation(context.applicationContext, durationSeconds)) {
+            Log.w(TAG, "Skipping stem separation: not enough RAM for ${durationSeconds}s")
+            return false
+        }
         val appContext = context.applicationContext
         val names = if (quality == StemQuality.DEMUCS && DemucsModel.isInstalled(appContext)) {
             listOf("drums", "bass", "other", "vocals")
@@ -60,7 +73,7 @@ object StemSeparator {
         var finished = false
         try {
             val source = open(appContext, uri) ?: return false
-            val decoded = source.use { AudioDecoder.decodeRegionStereo(it, 0.0, MAX_SECONDS.toDouble(), isCurrent) }
+            val decoded = source.use { AudioDecoder.decodeRegionStereo(it, 0.0, durationSeconds.toDouble(), isCurrent) }
                 ?: return false
             val rate = VocalSpectrogram.sampleRate
             var left = decoded.first.left

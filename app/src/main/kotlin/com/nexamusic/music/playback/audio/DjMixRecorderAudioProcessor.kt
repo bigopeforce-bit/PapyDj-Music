@@ -46,6 +46,11 @@ class DjMixTapeRecorder {
     private val samplerQueue = ArrayDeque<ShortArray>()
     private var secondaryQueuedBytes = 0
 
+    // Reused across PCM callbacks so mixing does not allocate a ByteArray every frame.
+    private var mixScratch = ByteArray(0)
+    private var mixOutBuf: ByteBuffer = ByteBuffer.allocate(0).order(ByteOrder.LITTLE_ENDIAN)
+    private var mixValidBytes = 0
+
     @Volatile
     var activeProcessor: Any? = null
 
@@ -121,9 +126,10 @@ class DjMixTapeRecorder {
                 mixWithSecondaryAndSampler(pcm, channelCount)
             }
 
+            val validBytes = if (finalBytes === mixScratch) mixValidBytes else finalBytes.size
             runCatching {
-                outStream.write(finalBytes)
-                bytesWritten += finalBytes.size
+                outStream.write(finalBytes, 0, validBytes)
+                bytesWritten += validBytes
                 val bytesPerSec = sampleRate.toLong() * channelCount * 2L
                 if (bytesPerSec > 0) {
                     _recordedMs.value = (bytesWritten * 1000L) / bytesPerSec
@@ -134,9 +140,14 @@ class DjMixTapeRecorder {
 
     private fun mixWithSecondaryAndSampler(primary: ByteArray, ch: Int): ByteArray {
         val sampleCount = primary.size / 2
-        val out = ByteArray(primary.size)
+        if (mixScratch.size < primary.size) {
+            mixScratch = ByteArray(primary.size)
+            mixOutBuf = ByteBuffer.wrap(mixScratch).order(ByteOrder.LITTLE_ENDIAN)
+        }
+        val out = mixScratch
         val inBuf = ByteBuffer.wrap(primary).order(ByteOrder.LITTLE_ENDIAN)
-        val outBuf = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
+        val outBuf = mixOutBuf
+        outBuf.clear()
 
         val secShorts = if (secondaryQueue.isNotEmpty()) {
             val secBytes = secondaryQueue.removeFirst()
@@ -162,6 +173,7 @@ class DjMixTapeRecorder {
             val limited = tanh(sum)
             outBuf.putShort((limited * 32767.0).roundToInt().coerceIn(-32767, 32767).toShort())
         }
+        mixValidBytes = outBuf.position()
         return out
     }
 

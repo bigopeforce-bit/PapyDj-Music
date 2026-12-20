@@ -68,15 +68,21 @@ class PlayerConnection(
     private val appContext = context.applicationContext
     private val playerReadinessFlow = service.isPlayerReady
     
+    // Temporary player used only during the startup window before MusicService
+    // publishes its player. Keeps early consumers from crashing on a lateinit.
+    private val fallbackPlayer: ExoPlayer by lazy { ExoPlayer.Builder(appContext).build() }
+
     private fun getPlayerOrThrow(): ExoPlayer {
+        (attachedPlayer as? ExoPlayer)?.let { return it }
+        service.playerFlow.value?.let { return it }
+        if (!playerReadinessFlow.value) {
+            Timber.tag(TAG).w("Player accessed before service initialization complete; using temporary player")
+        }
         return try {
-            if (!playerReadinessFlow.value) {
-                Timber.tag(TAG).w("Player accessed before service initialization complete; returning best-effort reference")
-            }
             service.player
         } catch (e: UninitializedPropertyAccessException) {
-            Timber.tag(TAG).e(e, "Fatal: player property accessed but not initialized")
-            throw IllegalStateException("MusicService.player not initialized; possible race condition in service startup", e)
+            Timber.tag(TAG).e(e, "Player not initialized yet; using temporary player")
+            fallbackPlayer
         }
     }
 

@@ -34,7 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -75,8 +75,9 @@ open class DiscordWebSocket(
     private var reconnectionJob: Job? = null
     private var currentReconnectDelay = INITIAL_RECONNECT_DELAY
 
+    private val supervisorJob = SupervisorJob()
     override val coroutineContext: CoroutineContext
-        get() = SupervisorJob() + Dispatchers.Default
+        get() = supervisorJob + Dispatchers.Default
 
     fun connect() {
         if (connected) {
@@ -276,20 +277,30 @@ open class DiscordWebSocket(
         reconnectionJob?.cancel()
         heartbeatJob?.cancel()
         heartbeatJob = null
-        this.cancel()
+        val ws = websocket
+        websocket = null
         resumeGatewayUrl = null
         sessionId = null
         connected = false
-        runBlocking {
-            websocket?.close()
+        // Close on a short-lived scope so callers are never blocked by runBlocking.
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            runCatching { ws?.close() }
             logger.severe("Gateway: Connection to gateway closed")
         }
+        this.cancel()
     }
 
     suspend fun sendActivity(presence: Presence) {
         // TODO: Replace polling with a connection-state signal when the gateway exposes one.
-        while (!isSocketConnectedToAccount()) {
-            delay(10.milliseconds)
+        val connectedInTime = withTimeoutOrNull(10.seconds) {
+            while (isActive && !isSocketConnectedToAccount()) {
+                delay(10.milliseconds)
+            }
+            isActive && isSocketConnectedToAccount()
+        } ?: false
+        if (!connectedInTime) {
+            logger.warning("Gateway: Timed out waiting for connection; skipping presence update")
+            return
         }
         logger.info("Gateway: Sending $PRESENCE_UPDATE")
         send(

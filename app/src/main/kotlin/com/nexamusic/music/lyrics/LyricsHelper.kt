@@ -24,7 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -160,7 +160,11 @@ constructor(
         if (!hasNetworkConnection()) return
 
         val allResult = mutableListOf<LyricsResult>()
-        currentLyricsJob = CoroutineScope(SupervisorJob()).launch {
+        // Inherit the caller's context so provider work is cancelled with the
+        // ViewModel/scope that requested it, while still being cancellable via
+        // cancelCurrentLyricsJob().
+        val lyricsJob = Job(currentCoroutineContext()[Job])
+        currentLyricsJob = CoroutineScope(currentCoroutineContext() + lyricsJob).launch {
             providers.forEach { provider ->
                     try {
                         LyricsProviderSettings.initialize(context, provider)

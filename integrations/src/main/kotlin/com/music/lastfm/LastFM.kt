@@ -119,12 +119,13 @@ object LastFM {
         artist: String, track: String,
         album: String? = null, trackNumber: Int? = null, duration: Int? = null
     ) = runCatching {
+        val key = sessionKey ?: return@runCatching
         client.post {
             lastfmParams(
                 method = "track.updateNowPlaying",
                 apiKey = API_KEY,
                 secret = SECRET,
-                sessionKey = sessionKey!!,
+                sessionKey = key,
                 extra = buildMap {
                     put("artist", artist)
                     put("track", track)
@@ -141,12 +142,13 @@ object LastFM {
         artist: String, track: String, timestamp: Long,
         album: String? = null, trackNumber: Int? = null, duration: Int? = null
     ) = runCatching {
+        val key = sessionKey ?: return@runCatching
         client.post {
             lastfmParams(
                 method = "track.scrobble",
                 apiKey = API_KEY,
                 secret = SECRET,
-                sessionKey = sessionKey!!,
+                sessionKey = key,
                 extra = buildMap {
                     put("artist[0]", artist)
                     put("track[0]", track)
@@ -164,13 +166,14 @@ object LastFM {
     suspend fun setLoveStatus(
         artist: String, track: String, love: Boolean
     ) = runCatching {
+        val key = sessionKey ?: return@runCatching
         val method = if (love) "track.love" else "track.unlove"
         client.post {
             lastfmParams(
                 method = method,
                 apiKey = API_KEY,
                 secret = SECRET,
-                sessionKey = sessionKey!!,
+                sessionKey = key,
                 extra = buildMap {
                     put("artist", artist)
                     put("track", track)

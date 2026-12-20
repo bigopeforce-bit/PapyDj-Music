@@ -137,6 +137,7 @@ import com.nexamusic.music.constants.QueueEditLockKey
 import com.nexamusic.music.constants.ShowCommentButtonKey
 import com.nexamusic.music.constants.UseNewPlayerDesignKey
 import com.nexamusic.music.extensions.metadata
+import com.nexamusic.music.extensions.metadataOrFallback
 import com.nexamusic.music.extensions.move
 import com.nexamusic.music.extensions.toggleRepeatMode
 import com.nexamusic.music.listentogether.RoomRole
@@ -797,7 +798,7 @@ fun Queue(
         val mutableQueueWindows = remember { mutableStateListOf<Timeline.Window>() }
         val queueLength =
             remember(queueWindows) {
-                queueWindows.sumOf { it.mediaItem.metadata!!.duration }
+                queueWindows.sumOf { it.mediaItem.metadata?.duration ?: 0 }
             }
 
         val headerItems = 1
@@ -1301,7 +1302,7 @@ fun Queue(
                                     modifier = Modifier.animateItem(),
                                 ) {
                                     MediaMetadataListItem(
-                                        mediaMetadata = window.mediaItem.metadata!!,
+                                        mediaMetadata = window.mediaItem.metadataOrFallback,
                                         isSelected = false,
                                         // Artist + length use the same contrast-safe tier as the header subtitle.
                                         secondaryAdditiveChrome = false,
@@ -1324,7 +1325,7 @@ fun Queue(
                                                         onClick = {
                                                             menuState.show {
                                                                 QueueMenu(
-                                                                    mediaMetadata = window.mediaItem.metadata!!,
+                                                                    mediaMetadata = window.mediaItem.metadataOrFallback,
                                                                     navController = navController,
                                                                     playerBottomSheetState = playerBottomSheetState,
                                                                     onShowDetailsDialog = {
@@ -1446,7 +1447,7 @@ fun Queue(
                                 horizontalArrangement = Arrangement.Center,
                             ) {
                                 MediaMetadataListItem(
-                                    mediaMetadata = item.metadata!!,
+                                    mediaMetadata = item.metadataOrFallback,
                                     shape = listItemShape(index, automix.size),
                                     secondaryAdditiveChrome = false,
                                     subtitleColor = chromeArtist,
@@ -1494,7 +1495,7 @@ fun Queue(
                                                 onLongClick = {
                                                     menuState.show {
                                                         QueueMenu(
-                                                            mediaMetadata = item.metadata!!,
+                                                            mediaMetadata = item.metadataOrFallback,
                                                             navController = navController,
                                                             playerBottomSheetState = playerBottomSheetState,
                                                             onShowDetailsDialog = {

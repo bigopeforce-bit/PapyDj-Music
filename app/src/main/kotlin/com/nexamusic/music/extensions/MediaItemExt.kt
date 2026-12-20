@@ -31,6 +31,19 @@ val MediaItem.metadata: MediaMetadata?
         )
     }
 
+/**
+ * Non-null variant for UI code that must render an item even when the MediaItem
+ * carries no title/artist metadata (placeholders, local or radio entries).
+ */
+val MediaItem.metadataOrFallback: MediaMetadata
+    get() = metadata ?: MediaMetadata(
+        id = mediaId,
+        title = mediaMetadata.title?.toString().orEmpty(),
+        artists = listOf(MediaMetadata.Artist(id = null, name = mediaMetadata.artist?.toString().orEmpty())),
+        duration = -1,
+        thumbnailUrl = mediaMetadata.artworkUri?.toString(),
+    )
+
 fun Song.toMediaItem() = MediaItem.Builder()
     .setMediaId(song.id)
     .setUri(song.id)

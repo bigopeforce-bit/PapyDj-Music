@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
+import com.nexamusic.music.BuildConfig
 import com.nexamusic.music.R
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -228,7 +229,7 @@ private fun WelcomeScreen(reduceMotion: Boolean, play: Boolean) {
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedPill("Gms Edition", NexaIntroTokens.Mint)
-            OutlinedPill("v0.1.0", NexaIntroTokens.Mint)
+            OutlinedPill("v${BuildConfig.VERSION_NAME}", NexaIntroTokens.Mint)
         }
     }
 }
