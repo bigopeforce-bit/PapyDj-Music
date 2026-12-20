@@ -32,7 +32,7 @@ import com.nexamusic.music.utils.rememberPreference
 import com.materialkolor.score.Score
 import com.nexamusic.music.ui.theme.colorengine.ColorEngine
 
-val DefaultThemeColor = AppleTokens.AccentRed
+val DefaultThemeColor = AppleTokens.AccentGold
 
 /**
  * The user's chosen accent color, provided app-wide. ONLY the nav bar uses this
