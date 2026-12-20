@@ -89,6 +89,8 @@ private fun symbolGlyph(symbol: SfSymbol): @Composable (Color) -> Unit = { tint 
  */
 @Composable
 fun V2OptionsMenu(
+    stopAfterCurrent: Boolean = false,
+    onToggleStopAfterCurrent: (() -> Unit)? = null,
     isLiked: Boolean,
     isInLibrary: Boolean,
     onDismiss: () -> Unit,
@@ -165,6 +167,14 @@ fun V2OptionsMenu(
                     onClick = { onDismiss(); onOpenSoundEffects() },
                 ),
                 IosMenuItem(stringResource(R.string.sleep_timer), icon = symbolGlyph(com.nexamusic.music.ui.component.sf("moon.zzz.fill")), onClick = { onDismiss(); onOpenSleepTimer() }),
+                onToggleStopAfterCurrent?.let {
+                    IosMenuItem(
+                        title = stringResource(R.string.stop_after_current),
+                        description = if (stopAfterCurrent) "On — playback stops when this song ends" else "Off",
+                        icon = symbolGlyph(com.nexamusic.music.ui.component.sf("stop.circle")),
+                        onClick = { onDismiss(); it() },
+                    )
+                },
                 IosMenuItem(stringResource(R.string.audio_devices), icon = symbolGlyph(com.nexamusic.music.ui.component.sf("airplayaudio")), onClick = { onDismiss(); onOpenAudioDevices() }),
             )),
             IosMenuSection(listOf(
@@ -242,6 +252,8 @@ fun V2OptionsMenuHost(
 
     if (expanded) {
         V2OptionsMenu(
+            stopAfterCurrent = playerConnection.service.stopAfterCurrent.collectAsState(initial = false).value,
+            onToggleStopAfterCurrent = playerConnection.service::toggleStopAfterCurrent,
             isLiked = isLiked,
             isInLibrary = librarySong?.song?.inLibrary != null,
             onDismiss = onDismiss,

@@ -624,6 +624,19 @@ fun PlayerMenu(
                     )
                     add(
                         IosMenuItemData(
+                            title = { Text(text = stringResource(R.string.whats_new)) },
+                            icon = {
+                                SymbolIcon(symbol = sf("sparkles"), contentDescription = null, size = 24.dp)
+                            },
+                            onClick = {
+                                navController.navigate("settings/changelog")
+                                playerBottomSheetState.collapseSoft()
+                                onDismiss()
+                            }
+                        )
+                    )
+                    add(
+                        IosMenuItemData(
                             title = { Text(text = stringResource(R.string.ambient_mode)) },
                             icon = {
                                 SymbolIcon(symbol = sf("arrow.up.left.and.arrow.down.right"), contentDescription = null, size = 24.dp)

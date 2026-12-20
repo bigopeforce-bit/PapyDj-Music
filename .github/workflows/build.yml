@@ -77,6 +77,10 @@ jobs:
             --tests "com.nexamusic.music.playback.smart.SectionEntryTest" \
             --no-configuration-cache --console=plain --warning-mode summary
 
+      - name: Run Full Unit Test Suite
+        continue-on-error: true
+        run: ./gradlew testUniversalGmsDebugUnitTest --no-configuration-cache --console=plain --warning-mode summary
+
       - name: Build Universal GMS Release APK
         run: |
           VERSION_NAME="${{ steps.version.outputs.version_name }}"

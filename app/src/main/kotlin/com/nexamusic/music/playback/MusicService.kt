@@ -784,7 +784,7 @@ class MusicService :
         scope.launch {
             connectivityObserver.networkStatus.collect { isConnected ->
                 isNetworkConnected.value = isConnected
-                if (player.isPlaying) audioResources.acquireWifiLock() else audioResources.releaseWifiLock()
+                audioResources.updateWifiLock(player.isPlaying)
                 if (isConnected && waitingForNetworkConnection.value) {
                     errorRecovery.triggerRetry()
                 }
@@ -1718,6 +1718,11 @@ class MusicService :
             if (wifiLock?.isHeld == true) {
                 wifiLock?.release()
             }
+        }
+
+        /** Single entry point so every playback state change acquires/releases consistently. */
+        fun updateWifiLock(playing: Boolean) {
+            if (playing) acquireWifiLock() else releaseWifiLock()
         }
     }
 
@@ -2780,7 +2785,7 @@ class MusicService :
         previousMediaItemIndex = player.currentMediaItemIndex
         // Normal track changes use the default artwork dissolve; DJ handoffs bypass this listener.
         _crossfadeDurationMs.value = 0L
-        if (player.isPlaying) audioResources.acquireWifiLock()
+        audioResources.updateWifiLock(player.isPlaying)
         streamResolver.prefetchUpcoming()
 
         playerStallWatchdogs[player]?.let { watchdog ->
@@ -3077,11 +3082,7 @@ class MusicService :
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED)) {
             notificationUpdater.updateWidgetUI(player.isPlaying)
             notificationUpdater.restartWidgetProgressTicker()
-            if (player.isPlaying) {
-                audioResources.acquireWifiLock()
-            } else {
-                audioResources.releaseWifiLock()
-            }
+            audioResources.updateWifiLock(player.isPlaying)
             if (!player.isPlaying && !events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
                 scope.launch {
                     discordRpc?.close()
@@ -4490,7 +4491,7 @@ class MusicService :
         }
 
         sleepTimer.notifySongTransition()
-        if (player.isPlaying) audioResources.acquireWifiLock()
+        audioResources.updateWifiLock(player.isPlaying)
     }
 
     private data class ScrobbleTrack(

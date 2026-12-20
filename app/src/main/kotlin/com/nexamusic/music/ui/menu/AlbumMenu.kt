@@ -313,7 +313,7 @@ fun AlbumMenu(
                     if (!isGuest) {
                         NewAction(
                             icon = {
-                                SymbolIcon(symbol = sf("play.fill"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                                SymbolIcon(symbol = sf("play.fill"), contentDescription = stringResource(R.string.play), size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
                             text = stringResource(R.string.play),
                             onClick = {
@@ -331,7 +331,7 @@ fun AlbumMenu(
 
                         NewAction(
                             icon = {
-                                SymbolIcon(symbol = sf("shuffle"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                                SymbolIcon(symbol = sf("shuffle"), contentDescription = stringResource(R.string.shuffle), size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                             },
                             text = stringResource(R.string.shuffle),
                             onClick = {
@@ -352,7 +352,7 @@ fun AlbumMenu(
                     } else null,
                     NewAction(
                         icon = {
-                            SymbolIcon(symbol = sf("photo"), contentDescription = null, size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                            SymbolIcon(symbol = sf("photo"), contentDescription = stringResource(R.string.search_cover), size = 28.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
                         },
                         text = stringResource(R.string.search_cover),
                         onClick = { showCoverSearch = true }

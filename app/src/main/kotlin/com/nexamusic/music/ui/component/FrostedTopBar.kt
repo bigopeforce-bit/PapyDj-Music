@@ -194,7 +194,7 @@ fun FrostedTopBar(
                     onLongClick = onBackLongClick,
                     modifier = Modifier.align(Alignment.CenterStart)
                         .padding(start = if (sideInset > 0.dp) sideInset + 16.dp else 8.dp),
-                    size = 36.dp,
+                    size = 48.dp,
                 ) {
                     SymbolIcon(symbol = sf("chevron.left"), contentDescription = "Back")
                 }
@@ -250,7 +250,7 @@ fun TopBarAccountButton(
     GlassCircleButton(
         onClick = onClick,
         modifier = modifier,
-        size = 36.dp,
+        size = 48.dp,
         // Account photo, not an icon — additive would wash it out.
         applyAdditiveChrome = false,
     ) {
