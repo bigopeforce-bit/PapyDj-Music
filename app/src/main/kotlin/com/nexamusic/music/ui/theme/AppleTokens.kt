@@ -19,13 +19,13 @@ import androidx.compose.ui.unit.sp
  */
 object AppleTokens {
     val AccentRed = Color(0xFFFA2D48)
-    val AccentGold = Color(0xFFD4A24C)
+    val AccentGold = Color(0xFFD4AF5A) // champagne gold
 
-    // Surfaces — Apple-style soft dark greys, not pure black (pure black is an OLED opt-in via PureBlack).
-    val Bg = Color(0xFF121212)
-    val BgElevated = Color(0xFF1A1A1A)
-    val Card = Color(0xFF1C1C1E)
-    val CardSecondary = Color(0xFF2C2C2E)
+    // Surfaces — BLACK DIAMOND obsidian / black-titanium.
+    val Bg = Color(0xFF0A0A0C)
+    val BgElevated = Color(0xFF141418)
+    val Card = Color(0xFF16161A)
+    val CardSecondary = Color(0xFF202026)
 
     /**
      * Hairline rule derived from the current content color, so it stays visible on light and
