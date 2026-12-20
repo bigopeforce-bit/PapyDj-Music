@@ -520,6 +520,10 @@ fun NavGraphBuilder.navigationBuilder(
         GlassEffectSettings(navController, scrollBehavior, advanced = true)
     }
 
+    sharedComposable("settings/appearance/motion") {
+        MotionFeelSettings(navController, scrollBehavior)
+    }
+
     sharedComposable("settings/content") {
         ContentSettings(navController, scrollBehavior)
     }

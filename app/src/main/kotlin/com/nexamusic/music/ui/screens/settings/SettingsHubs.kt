@@ -156,7 +156,7 @@ object SettingsHubs {
     )
 
     val appearance = SettingsHub(
-        "appearance", "Appearance", R.drawable.palette, { systemPurple },
+        "appearance", "Look & feel", R.drawable.palette, { systemPurple },
         listOf(
             SettingsLinkGroup(
                 "Theme & colors",
@@ -172,6 +172,8 @@ object SettingsHubs {
                 listOf(
                     SettingsLink("Font", R.drawable.alphabet_cyrillic, { systemIndigo }, route("settings/appearance/font"), "App typeface"),
                     SettingsLink("App icon", R.drawable.nexamusic_logo, { systemBlue }, route("settings/appearance/appicon"), "Home screen icon"),
+                    SettingsLink("Motion & feel", R.drawable.tune, { systemPink }, route("settings/appearance/motion"),
+                        "Animations, swipe, blur and glass feel", "motion animation feel blur swipe canvas glass"),
                     SettingsLink("Layout & home", R.drawable.sliders, { systemGreen }, route("settings/appearance"),
                         "Language, default tab, density, home", "language default tab density refresh rate"),
                     SettingsLink("Home feed order", R.drawable.sliders, { systemOrange }, route("settings/home_feed_order"), "Arrange home sections"),
