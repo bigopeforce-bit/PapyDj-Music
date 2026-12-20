@@ -1,5 +1,6 @@
 package com.nexamusic.music.playback.dj.ai
 
+import android.content.Context
 import com.nexamusic.music.playback.dj.CrossfaderCurve
 import com.nexamusic.music.playback.dj.DeckId
 import com.nexamusic.music.playback.dj.DeckUiState
@@ -21,16 +22,21 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * Real autonomous/assistant DJ brain layered on top of DjRemixDeckController.
  * It drives the actual decks/crossfader/EQ/FX/sampler (no UI-only simulation).
+ * Timing is anchored to analyzed beat grids (anchorBeatMs/bpm) when available.
  */
 class DjAiEngine(
+    private val context: Context,
     private val scope: CoroutineScope,
     private val controller: DjRemixDeckController,
 ) {
-    private val _ui = MutableStateFlow(DjAiUiState())
+    private val prefs = context.getSharedPreferences("papydj_ai_dj", Context.MODE_PRIVATE)
+
+    private val _ui = MutableStateFlow(loadUiState())
     val ui: StateFlow<DjAiUiState> = _ui.asStateFlow()
 
     private var loopJob: Job? = null
@@ -39,6 +45,7 @@ class DjAiEngine(
     private var lastDrumAtMs: Long = 0L
     private var lastPrepMediaId: String? = null
     private var pendingTransition: PendingTransition? = null
+    private val recentMediaIds = ArrayDeque<String>() // avoid repeats
 
     private data class PendingTransition(
         val from: DeckId,
@@ -52,7 +59,6 @@ class DjAiEngine(
         if (observeJob != null) return
         observeJob = scope.launch {
             controller.state.collectLatest { st ->
-                // keep suggestions fresh in assistant/auto mode
                 if (_ui.value.mode != DjAiMode.OFF) {
                     refreshSuggestions(st)
                 }
@@ -62,25 +68,30 @@ class DjAiEngine(
 
     fun setMode(mode: DjAiMode) {
         val wasRunning = _ui.value.running
-        _ui.update { it.copy(mode = mode, running = mode == DjAiMode.AUTONOMOUS && wasRunning) }
-        if (mode == DjAiMode.OFF) stop("AI DJ turned off")
-        if (mode == DjAiMode.ASSISTANT) {
-            _ui.update { it.copy(running = false, status = "Assistant ready", activity = "Watching decks and suggesting moves") }
-            ensureLoop() // assistant also runs light prep loop
-        }
-        if (mode == DjAiMode.AUTONOMOUS) {
-            startAutonomous()
+        _ui.update { it.copy(mode = mode, running = mode == DjAiMode.AUTONOMOUS && (wasRunning || mode == DjAiMode.AUTONOMOUS)) }
+        persist()
+        when (mode) {
+            DjAiMode.OFF -> stop("AI DJ turned off")
+            DjAiMode.ASSISTANT -> {
+                pendingTransition = null
+                _ui.update { it.copy(running = false, status = "Assistant ready", activity = "Watching decks and suggesting moves") }
+                ensureLoop()
+            }
+            DjAiMode.AUTONOMOUS -> startAutonomous()
         }
     }
 
     fun startAutonomous() {
-        _ui.update { it.copy(mode = DjAiMode.AUTONOMOUS, running = true, status = "Autonomous DJ active", activity = "Analyzing decks") }
+        _ui.update { it.copy(mode = DjAiMode.AUTONOMOUS, running = true, status = "Autonomous DJ active", activity = "Analyzing library and decks") }
         lastTransitionAtMs = 0L
+        pendingTransition = null
+        persist()
         ensureLoop()
     }
 
     fun startAssistant() {
         _ui.update { it.copy(mode = DjAiMode.ASSISTANT, running = false, status = "Assistant ready", activity = "Waiting for your move") }
+        persist()
         ensureLoop()
     }
 
@@ -88,34 +99,36 @@ class DjAiEngine(
         loopJob?.cancel(); loopJob = null
         pendingTransition = null
         _ui.update { it.copy(running = false, status = reason, activity = "", plannedTransitionSec = null) }
+        persist()
     }
 
     fun takeManualControl() {
-        // immediate: stop issuing commands and cancel pending transition, preserve audio
+        // immediate: stop issuing new autonomous commands and cancel pending transition, preserve audio
         pendingTransition = null
-        _ui.update { it.copy(mode = DjAiMode.ASSISTANT, running = false, status = "Manual control", activity = "You are in control; AI standing by") }
+        loopJob?.cancel(); loopJob = null
+        _ui.update { it.copy(mode = DjAiMode.ASSISTANT, running = false, status = "Manual control", activity = "You are in control; AI standing by", plannedTransitionSec = null) }
+        persist()
+        ensureLoop() // keep assistant suggestions alive
     }
 
-    fun setPersonality(p: DjPersonality) { _ui.update { it.copy(personality = p, lastAction = "Personality: ${p.label}") } }
-    fun setMixingIntensity(v: Float) { _ui.update { it.copy(mixingIntensity = v.coerceIn(0f,1f)) } }
-    fun setEffectsIntensity(v: Float) { _ui.update { it.copy(effectsIntensity = v.coerceIn(0f,1f)) } }
-    fun setEnergyTarget(v: Float) { _ui.update { it.copy(energyTarget = v.coerceIn(0f,1f)) } }
-    fun setAutoDrums(v: Boolean) { _ui.update { it.copy(autoDrums = v) } }
-    fun setAutoEffects(v: Boolean) { _ui.update { it.copy(autoEffects = v) } }
+    fun setPersonality(p: DjPersonality) { _ui.update { it.copy(personality = p, lastAction = "Personality: ${p.label}") }; persist() }
+    fun setMixingIntensity(v: Float) { _ui.update { it.copy(mixingIntensity = v.coerceIn(0f,1f)) }; persist() }
+    fun setEffectsIntensity(v: Float) { _ui.update { it.copy(effectsIntensity = v.coerceIn(0f,1f)) }; persist() }
+    fun setEnergyTarget(v: Float) { _ui.update { it.copy(energyTarget = v.coerceIn(0f,1f)) }; persist() }
+    fun setAutoDrums(v: Boolean) { _ui.update { it.copy(autoDrums = v) }; persist() }
+    fun setAutoEffects(v: Boolean) { _ui.update { it.copy(autoEffects = v) }; persist() }
 
     fun requestSuggestion(prompt: String) {
         val st = controller.state.value
         val suggestion = buildCommandSuggestion(prompt, st)
         _ui.update { it.copy(lastAction = suggestion, suggestions = (listOf(suggestion) + it.suggestions).take(6)) }
-        // lightweight command handling (safe/local)
         val p = prompt.lowercase()
         when {
             "start" in p && "auto" in p -> startAutonomous()
             "assistant" in p -> startAssistant()
             "stop" in p -> stop("Stopped by command")
             "manual" in p || "take control" in p -> takeManualControl()
-            "afrobeats" in p -> setPersonality(DjPersonality.AFROBEATS)
-            "amapiano" in p -> setPersonality(DjPersonality.AFROBEATS)
+            "afrobeats" in p || "amapiano" in p -> setPersonality(DjPersonality.AFROBEATS)
             "club" in p -> setPersonality(DjPersonality.CLUB)
             "edm" in p -> setPersonality(DjPersonality.EDM)
             "hip" in p -> setPersonality(DjPersonality.HIP_HOP)
@@ -125,7 +138,7 @@ class DjAiEngine(
             "calm" in p || "less energy" in p -> setEnergyTarget((_ui.value.energyTarget - 0.15f).coerceAtLeast(0.2f))
             "transition" in p || "mix now" in p -> triggerTransitionNow(st)
             "prepare" in p || "next" in p -> prepareNext(st)
-            "drum" in p -> { setAutoDrums(true); _ui.update { it.copy(lastAction = "Auto drums enabled") } }
+            "drum" in p -> { setAutoDrums(true); _ui.update { it.copy(lastAction = "Auto drums enabled") }; persist() }
         }
     }
 
@@ -133,20 +146,45 @@ class DjAiEngine(
         val (active, standby) = activeStandby(st)
         val next = pickNextTrack(st, active, standby)
         if (next != null) {
+            _ui.update { it.copy(activity = "Preparing ${next.title} on Deck ${standby.id.name}") }
             controller.loadQueueIndexToDeck(next.index, standby.id)
             lastPrepMediaId = next.mediaId
-            _ui.update { it.copy(nextTrackTitle = next.title, nextTrackArtist = next.artist, lastAction = "Prepared ${next.title} on Deck ${standby.id.name}") }
+            rememberTrack(next.mediaId)
+            // align tempo for smoother mix (real engine tempo control)
+            if (active.bpm > 0f) {
+                controller.syncBpm(standby.id)
+            }
+            controller.setEq(standby.id, 0f, 0f, -2f) // slight HF rolloff before entry
+            _ui.update { it.copy(nextTrackTitle = next.title, nextTrackArtist = next.artist, lastAction = "Prepared ${next.title} on Deck ${standby.id.name}", activity = "Next track ready on Deck ${standby.id.name}") }
         } else {
-            // fallback: let controller pick next
+            // fallback: let controller pick next from queue order
             controller.loadNextFromQueue(standby.id)
-            _ui.update { it.copy(lastAction = "Prepared next queue track on Deck ${standby.id.name}") }
+            _ui.update { it.copy(lastAction = "Prepared next queue track on Deck ${standby.id.name}", activity = "Prepared fallback next track") }
         }
     }
 
     fun triggerTransitionNow(st: DjConsoleState = controller.state.value) {
         if (pendingTransition != null) return
         val (active, standby) = activeStandby(st)
-        if (standby.mediaId == null) prepareNext(st)
+        if (standby.mediaId == null) {
+            prepareNext(st)
+            scope.launch {
+                delay(800)
+                val fresh = controller.state.value
+                val (a2, s2) = activeStandby(fresh)
+                if (s2.mediaId == null || a2.mediaId == null) {
+                    _ui.update { it.copy(status = "Cannot mix yet", activity = "Load tracks on both decks first") }
+                    return@launch
+                }
+                val flavor = chooseFlavor(_ui.value.personality, _ui.value.mixingIntensity)
+                beginTransition(a2.id, s2.id, flavor, fresh)
+            }
+            return
+        }
+        if (active.mediaId == null) {
+            _ui.update { it.copy(status = "Cannot mix yet", activity = "Load tracks on both decks first") }
+            return
+        }
         val flavor = chooseFlavor(_ui.value.personality, _ui.value.mixingIntensity)
         beginTransition(active.id, standby.id, flavor, st)
     }
@@ -156,41 +194,47 @@ class DjAiEngine(
         loopJob = scope.launch {
             while (isActive) {
                 val st = controller.state.value
-                val ui = _ui.value
-                if (ui.mode != DjAiMode.OFF) {
-                    tick(st, ui)
+                val uiState = _ui.value
+                if (uiState.mode != DjAiMode.OFF) {
+                    runSafe(st, uiState)
                 }
                 delay(450)
             }
         }
     }
 
-    private fun tick(st: DjConsoleState, ui: DjAiUiState) {
-        // always keep suggestion/next track info updated
+    private fun runSafe(st: DjConsoleState, uiState: DjAiUiState) {
+        try {
+            tick(st, uiState)
+        } catch (t: Throwable) {
+            // recovery: never crash audio; report and continue
+            _ui.update { it.copy(status = "Recovery: ${t.message?.take(40) ?: "error"}", activity = "Recovered, continuing") }
+        }
+    }
+
+    private fun tick(st: DjConsoleState, uiState: DjAiUiState) {
         val (active, standby) = activeStandby(st)
         val next = pickNextTrack(st, active, standby)
         _ui.update { it.copy(nextTrackTitle = next?.title ?: it.nextTrackTitle, nextTrackArtist = next?.artist ?: it.nextTrackArtist) }
 
-        // handle in-flight transition
         val tr = pendingTransition
         if (tr != null) {
             progressTransition(st, tr)
             return
         }
 
-        if (ui.mode == DjAiMode.ASSISTANT) {
-            // assistant: prep standby, keep suggestions, no forced transitions
+        if (uiState.mode == DjAiMode.ASSISTANT) {
             maybePrepStandby(st, active, standby, force = false)
+            _ui.update { it.copy(status = "Assistant ready", activity = assistantHint(st, active, standby, next)) }
             return
         }
 
-        if (!ui.running || ui.mode != DjAiMode.AUTONOMOUS) return
+        if (!uiState.running || uiState.mode != DjAiMode.AUTONOMOUS) return
 
-        // autonomous: ensure something is playing
         ensurePlayback(st, active, standby)
         maybePrepStandby(st, active, standby, force = true)
-        maybePerformDrums(st, active, standby, ui)
-        maybeScheduleTransition(st, active, standby, ui)
+        maybePerformDrums(st, active, standby, uiState)
+        maybeScheduleTransition(st, active, standby, uiState)
     }
 
     private fun ensurePlayback(st: DjConsoleState, active: DeckUiState, standby: DeckUiState) {
@@ -198,50 +242,77 @@ class DjAiEngine(
         val b = st.deckB
         if (a.mediaId == null && b.mediaId == null) {
             if (st.queueTracks.isNotEmpty()) {
-                controller.loadQueueIndexToDeck(st.queueTracks.first().index, DeckId.A)
+                val first = st.queueTracks.first()
+                _ui.update { it.copy(activity = "Selecting opening track: ${first.title}") }
+                controller.loadQueueIndexToDeck(first.index, DeckId.A)
+                rememberTrack(first.mediaId)
                 _ui.update { it.copy(activity = "Loaded opening track on Deck A") }
+            } else {
+                _ui.update { it.copy(status = "Autonomous DJ active", activity = "No tracks in queue to play") }
             }
             return
         }
         if (a.mediaId != null && !a.isPlaying && !b.isPlaying) {
             controller.togglePlayPause(DeckId.A)
             controller.setCrossfader(-1f)
-            _ui.update { it.copy(activity = "Starting Deck A") }
+            rememberTrack(a.mediaId)
+            _ui.update { it.copy(activity = "Playing Deck A") }
             return
         }
         if (b.mediaId != null && !a.isPlaying && !b.isPlaying) {
             controller.togglePlayPause(DeckId.B)
             controller.setCrossfader(1f)
-            _ui.update { it.copy(activity = "Starting Deck B") }
+            rememberTrack(b.mediaId)
+            _ui.update { it.copy(activity = "Playing Deck B") }
         }
     }
 
     private fun maybePrepStandby(st: DjConsoleState, active: DeckUiState, standby: DeckUiState, force: Boolean) {
-        val shouldPrep = standby.mediaId == null || (active.isPlaying && remainingMs(active) in 1..60_000)
+        val rem = remainingMs(active)
+        val shouldPrep = standby.mediaId == null || (active.isPlaying && rem in 1..75_000) || (force && standby.mediaId == null)
         if (!shouldPrep) return
         val next = pickNextTrack(st, active, standby) ?: return
         if (next.mediaId == standby.mediaId || next.mediaId == lastPrepMediaId) return
+        _ui.update { it.copy(activity = "Preparing Deck ${standby.id.name}: ${next.title}") }
         controller.loadQueueIndexToDeck(next.index, standby.id)
         lastPrepMediaId = next.mediaId
-        // align tempo/key for smoother mix
-        if (active.bpm > 0f && standby.bpm > 0f) {
+        rememberTrack(next.mediaId)
+        if (active.bpm > 0f && next.bpm > 0f) {
             controller.syncBpm(standby.id)
+            _ui.update { it.copy(activity = "Beatmatching Deck ${standby.id.name} to ${active.bpm.roundToInt()} BPM") }
         }
-        controller.setEq(standby.id, 0f, 0f, -2f) // slight HF rolloff before entry
-        _ui.update { it.copy(nextTrackTitle = next.title, nextTrackArtist = next.artist, activity = "Prepared ${next.title} on Deck ${standby.id.name}", lastAction = "Prepared next track") }
+        controller.setEq(standby.id, 0f, 0f, -2f)
+        controller.setFilter(standby.id, 0f)
+        _ui.update { it.copy(nextTrackTitle = next.title, nextTrackArtist = next.artist, lastAction = "Prepared ${next.title} on Deck ${standby.id.name}") }
     }
 
-    private fun maybeScheduleTransition(st: DjConsoleState, active: DeckUiState, standby: DeckUiState, ui: DjAiUiState) {
+    private fun maybeScheduleTransition(st: DjConsoleState, active: DeckUiState, standby: DeckUiState, uiState: DjAiUiState) {
         if (!active.isPlaying || standby.mediaId == null) return
         val now = System.currentTimeMillis()
-        if (now - lastTransitionAtMs < 20_000) return // don't thrash
+        if (now - lastTransitionAtMs < 20_000) return
         val rem = remainingMs(active)
-        val lead = (8_000 + (ui.mixingIntensity * 18_000)).toLong() // 8-26s before end
-        if (rem <= 0 || rem > lead) {
-            _ui.update { it.copy(plannedTransitionSec = if (rem > 0) ((rem - lead) / 1000).toInt().coerceAtLeast(0) else null) }
-            return
+        if (rem <= 0L) return
+
+        val transitionDur = plannedDurationMs(uiState)
+        val mixPoint = computeMixPointMs(active, transitionDur, uiState)
+        val untilMix = rem - (active.durationMs - mixPoint).coerceAtLeast(0L)
+
+        // show countdown / waiting state
+        if (rem > (active.durationMs - mixPoint)) {
+            val secs = ((rem - (active.durationMs - mixPoint)) / 1000L).toInt().coerceAtLeast(0)
+            val phraseHint = if (active.bpm > 0f) "Waiting for phrase boundary" else "Waiting for mix window"
+            _ui.update { it.copy(plannedTransitionSec = secs, activity = "$phraseHint • mix in ${secs}s") }
+            // not time yet; but if we are within 2s of boundary, trigger
+            if (secs > 2) return
         }
-        val flavor = chooseFlavor(ui.personality, ui.mixingIntensity)
+
+        // also allow fallback: if near end and no beat grid, trigger by remaining lead
+        val fallbackLead = (10_000 + (uiState.mixingIntensity * 16_000)).toLong()
+        val beatAlignedNow = isNearPhraseBoundary(active)
+        val timeToGo = rem <= transitionDur + 2000 || (rem <= fallbackLead && (beatAlignedNow || active.bpm <= 0f))
+        if (!timeToGo) return
+
+        val flavor = chooseFlavor(uiState.personality, uiState.mixingIntensity)
         beginTransition(active.id, standby.id, flavor, st)
     }
 
@@ -249,35 +320,26 @@ class DjAiEngine(
         val toDeck = if (to == DeckId.A) st.deckA else st.deckB
         val fromDeck = if (from == DeckId.A) st.deckA else st.deckB
         if (toDeck.mediaId == null) return
-        // make sure incoming is playing and synced
         if (!toDeck.isPlaying) controller.togglePlayPause(to)
-        if (fromDeck.bpm > 0f && toDeck.bpm > 0f) controller.syncBpm(to)
-        controller.setCrossfaderCurve(CrossfaderCurve.EQUAL_POWER)
-        // set starting side
-        if (from == DeckId.A) controller.setCrossfader(-1f) else controller.setCrossfader(1f)
-        val dur = when (flavor) {
-            TransitionFlavor.QUICK_CUT -> 1200L
-            TransitionFlavor.BACKSPIN -> 1800L
-            TransitionFlavor.DROP_SWAP -> 2500L
-            TransitionFlavor.ECHO_OUT -> 7000L
-            TransitionFlavor.FILTER_SWEEP -> 9000L
-            TransitionFlavor.BASS_SWAP -> 8000L
-            TransitionFlavor.SMOOTH_BLEND -> 10000L
+        if (fromDeck.bpm > 0f && toDeck.bpm > 0f) {
+            _ui.update { it.copy(activity = "Beatmatching decks (${fromDeck.bpm.roundToInt()} → ${toDeck.bpm.roundToInt()} BPM)") }
+            controller.syncBpm(to)
         }
+        controller.setCrossfaderCurve(CrossfaderCurve.EQUAL_POWER)
+        if (from == DeckId.A) controller.setCrossfader(-1f) else controller.setCrossfader(1f)
+        val dur = plannedDurationMs(_ui.value, flavor)
         pendingTransition = PendingTransition(from, to, System.currentTimeMillis(), dur, flavor)
-        _ui.update { it.copy(activity = "Transitioning ${from.name}→${to.name} (${flavor.label})", lastAction = "Transition: ${flavor.label}", plannedTransitionSec = 0) }
-        // prep FX
+        _ui.update { it.copy(activity = "Performing transition ${from.name}→${to.name} (${flavor.label})", lastAction = "Transition: ${flavor.label}", plannedTransitionSec = 0, status = "Autonomous DJ active") }
         if (_ui.value.autoEffects) applyTransitionFxStart(to, from, flavor)
     }
 
     private fun progressTransition(st: DjConsoleState, tr: PendingTransition) {
         val now = System.currentTimeMillis()
         val p = ((now - tr.startAtMs).toFloat() / tr.durationMs.toFloat()).coerceIn(0f, 1f)
-        // crossfader move
         val xf = if (tr.from == DeckId.A) lerp(-1f, 1f, ease(p)) else lerp(1f, -1f, ease(p))
         controller.setCrossfader(xf)
+        _ui.update { it.copy(activity = "Performing transition ${tr.from.name}→${tr.to.name} ${(p * 100).roundToInt()}%") }
 
-        // bass swap / filter sweep feel via EQ
         when (tr.flavor) {
             TransitionFlavor.BASS_SWAP, TransitionFlavor.SMOOTH_BLEND -> {
                 val outLow = lerp(0f, -10f, p)
@@ -289,15 +351,14 @@ class DjAiEngine(
             TransitionFlavor.FILTER_SWEEP -> {
                 controller.setFilter(tr.from, lerp(0f, 0.85f, p))
                 controller.setFilter(tr.to, lerp(-0.6f, 0f, p))
+                _ui.update { it.copy(activity = "Applying filter sweep ${(p * 100).roundToInt()}%") }
             }
             TransitionFlavor.DROP_SWAP, TransitionFlavor.QUICK_CUT -> {
-                // quick swap, minimal EQ ride
                 if (p > 0.5f) controller.setEq(tr.from, -8f, 0f, 0f) else controller.setEq(tr.to, -8f, 0f, 0f)
             }
             else -> {}
         }
 
-        // optional drum hit near midpoint
         if (_ui.value.autoDrums && p > 0.45f && p < 0.55f) maybeDrumHit(force = true)
 
         if (p >= 1f) {
@@ -306,21 +367,18 @@ class DjAiEngine(
     }
 
     private fun finishTransition(tr: PendingTransition) {
-        // park crossfader on incoming deck
         controller.setCrossfader(if (tr.to == DeckId.A) -1f else 1f)
-        // reset outgoing FX/EQ gently
         controller.setFilter(tr.from, 0f)
+        controller.setFilter(tr.to, 0f)
         controller.setEq(tr.from, 0f, 0f, 0f)
         controller.setEq(tr.to, 0f, 0f, 0f)
         clearTransitionFx(tr.to, tr.from, tr.flavor)
-        // stop outgoing deck to free headroom
         val st = controller.state.value
         val fromDeck = if (tr.from == DeckId.A) st.deckA else st.deckB
         if (fromDeck.isPlaying) controller.togglePlayPause(tr.from)
-        _ui.update { it.copy(activity = "Mix complete on Deck ${tr.to.name}", lastAction = "Completed ${tr.flavor.label}") }
         lastTransitionAtMs = System.currentTimeMillis()
         pendingTransition = null
-        // prepare next after transition
+        _ui.update { it.copy(activity = "Mix complete on Deck ${tr.to.name}. Preparing next track...", lastAction = "Completed ${tr.flavor.label}") }
         val fresh = controller.state.value
         val (active, standby) = activeStandby(fresh)
         maybePrepStandby(fresh, active, standby, force = true)
@@ -331,10 +389,10 @@ class DjAiEngine(
         controller.setFxDepth(incoming, 0.25f + fxLevel * 0.6f)
         controller.setFxDepth(outgoing, 0.25f + fxLevel * 0.6f)
         when (flavor) {
-            TransitionFlavor.ECHO_OUT -> controller.toggleEffect(outgoing, DjEffectType.DELAY)
-            TransitionFlavor.FILTER_SWEEP -> controller.toggleEffect(outgoing, DjEffectType.FLANGER)
-            TransitionFlavor.BACKSPIN -> { /* backspin is triggered as action */ controller.triggerBackspin(outgoing) }
-            TransitionFlavor.DROP_SWAP -> controller.toggleEffect(incoming, DjEffectType.REVERB)
+            TransitionFlavor.ECHO_OUT -> { if (DjEffectType.DELAY !in deck(outgoing).activeEffects) controller.toggleEffect(outgoing, DjEffectType.DELAY) }
+            TransitionFlavor.FILTER_SWEEP -> { if (DjEffectType.FLANGER !in deck(outgoing).activeEffects) controller.toggleEffect(outgoing, DjEffectType.FLANGER) }
+            TransitionFlavor.BACKSPIN -> { controller.triggerBackspin(outgoing) }
+            TransitionFlavor.DROP_SWAP -> { if (DjEffectType.REVERB !in deck(incoming).activeEffects) controller.toggleEffect(incoming, DjEffectType.REVERB) }
             else -> {}
         }
     }
@@ -346,15 +404,17 @@ class DjAiEngine(
         if (DjEffectType.DELAY in outDeck.activeEffects) controller.toggleEffect(outgoing, DjEffectType.DELAY)
         if (DjEffectType.FLANGER in outDeck.activeEffects) controller.toggleEffect(outgoing, DjEffectType.FLANGER)
         if (DjEffectType.REVERB in inDeck.activeEffects) controller.toggleEffect(incoming, DjEffectType.REVERB)
+        if (DjEffectType.ECHO_FREEZE in outDeck.activeEffects) controller.toggleEffect(outgoing, DjEffectType.ECHO_FREEZE)
         controller.setFilter(outgoing, 0f)
+        controller.setFilter(incoming, 0f)
     }
 
-    private fun maybePerformDrums(st: DjConsoleState, active: DeckUiState, standby: DeckUiState, ui: DjAiUiState) {
-        if (!ui.autoDrums || !active.isPlaying) return
+    private fun maybePerformDrums(st: DjConsoleState, active: DeckUiState, standby: DeckUiState, uiState: DjAiUiState) {
+        if (!uiState.autoDrums || !active.isPlaying) return
         val now = System.currentTimeMillis()
         val bpm = active.bpm.takeIf { it > 0f } ?: 120f
         val beatMs = (60_000f / bpm).toLong().coerceIn(250L, 1000L)
-        val barsBetween = when (ui.personality) {
+        val barsBetween = when (uiState.personality) {
             DjPersonality.CLUB, DjPersonality.EDM -> 2
             DjPersonality.HIP_HOP, DjPersonality.AFROBEATS -> 2
             DjPersonality.OPEN_FORMAT -> 4
@@ -362,29 +422,33 @@ class DjAiEngine(
         }
         val interval = beatMs * 4 * barsBetween
         if (now - lastDrumAtMs < interval) return
-        // trigger a small real-audio fill on the sampler
-        val pattern = when (ui.personality) {
-            DjPersonality.AFROBEATS -> listOf(DjSamplePad.KICK, DjSamplePad.SHAKER, DjSamplePad.CLAP)
-            DjPersonality.CLUB, DjPersonality.EDM -> listOf(DjSamplePad.KICK, DjSamplePad.OPEN_HAT, DjSamplePad.RISER)
-            DjPersonality.HIP_HOP -> listOf(DjSamplePad.KICK, DjSamplePad.SNARE, DjSamplePad.CLOSED_HAT)
-            DjPersonality.LOUNGE -> listOf(DjSamplePad.SHAKER, DjSamplePad.CLOSED_HAT)
+        // schedule to next beat boundary when we have a grid
+        val delayToBeat = msUntilNextBeat(active, beatMs)
+        val pattern = when (uiState.personality) {
+            DjPersonality.AFROBEATS -> listOf(DjSamplePad.KICK, DjSamplePad.LASER, DjSamplePad.CLAP)
+            DjPersonality.CLUB, DjPersonality.EDM -> listOf(DjSamplePad.KICK, DjSamplePad.SWEEP, DjSamplePad.RISER)
+            DjPersonality.HIP_HOP -> listOf(DjSamplePad.KICK, DjSamplePad.SNARE, DjSamplePad.CLAP)
+            DjPersonality.LOUNGE -> listOf(DjSamplePad.SWEEP, DjSamplePad.AIRHORN)
             DjPersonality.OPEN_FORMAT -> listOf(DjSamplePad.KICK, DjSamplePad.CLAP)
         }
-        // schedule hits using coroutine delays (ms-level, tied to bpm) -> real sampler audio
+        lastDrumAtMs = now
+        _ui.update { it.copy(activity = "Performing drum fill (${uiState.personality.label})", lastAction = "Drum fill: ${pattern.joinToString { it.label }}") }
         scope.launch {
+            if (delayToBeat > 0) delay(delayToBeat)
             pattern.forEachIndexed { i, pad ->
-                delay((i * (beatMs / 2)).coerceAtLeast(80L))
-                controller.triggerSample(pad)
+                if (i > 0) delay((beatMs / 2).coerceAtLeast(80L))
+                // only trigger if still in autonomous/assistant with drums enabled
+                if (_ui.value.autoDrums && _ui.value.mode != DjAiMode.OFF) {
+                    controller.triggerSample(pad)
+                }
             }
         }
-        lastDrumAtMs = now
-        _ui.update { it.copy(activity = "Drum fill (${ui.personality.label})", lastAction = "Drum fill: ${pattern.joinToString { it.label }}") }
     }
 
     private fun maybeDrumHit(force: Boolean) {
         val now = System.currentTimeMillis()
         if (!force && now - lastDrumAtMs < 2000) return
-        controller.triggerSample(DjSamplePad.CRASH)
+        controller.triggerSample(DjSamplePad.HYPE)
         lastDrumAtMs = now
     }
 
@@ -393,15 +457,30 @@ class DjAiEngine(
         val next = pickNextTrack(st, active, standby)
         val rem = remainingMs(active)
         val sugg = buildList {
-            if (next != null) add("Next: ${next.title} (${next.bpm.roundToInt()} BPM ${next.camelotKey ?: ""})")
+            if (next != null) add("Next: ${next.title} (${formatBpm(next.bpm)} ${next.camelotKey ?: ""})".trim())
             if (active.bpm > 0f && standby.bpm > 0f) {
                 val diff = abs(active.bpm - standby.bpm)
-                add(if (diff < 2f) "BPMs aligned (${active.bpm.roundToInt()}/${standby.bpm.roundToInt()})" else "Sync BPM (diff ${"%.1f".format(diff)})")
+                add(if (diff < 2f) "BPM aligned (${active.bpm.roundToInt()}/${standby.bpm.roundToInt()})" else "Sync BPM (diff ${"%.1f".format(diff)})")
             }
-            if (rem > 0) add("Mix window in ~${(max(0, rem/1000 - 15)).toInt()}s")
+            if (active.camelotKey != null && next?.camelotKey != null) {
+                val d = harmonicDistance(active.camelotKey, next.camelotKey)
+                add(if (d <= 1) "Harmonic match ${active.camelotKey}→${next.camelotKey}" else "Key move ${active.camelotKey}→${next.camelotKey}")
+            }
+            if (rem > 0) add("Mix window in ~${(max(0, rem / 1000 - 15)).toInt()}s")
             add("Style: ${_ui.value.personality.label} • ${chooseFlavor(_ui.value.personality, _ui.value.mixingIntensity).label}")
         }
         _ui.update { it.copy(suggestions = sugg.take(5)) }
+    }
+
+    private fun assistantHint(st: DjConsoleState, active: DeckUiState, standby: DeckUiState, next: QueueTrackRow?): String {
+        val rem = remainingMs(active)
+        return when {
+            active.mediaId == null -> "Load a track on Deck A to begin"
+            standby.mediaId == null && next != null -> "Suggestion: load \"${next.title}\" on Deck ${standby.id.name}"
+            rem in 1..30_000 && standby.mediaId != null -> "Good mix window now — press MIX NOW when ready"
+            standby.mediaId != null -> "Standby ready on Deck ${standby.id.name}. Waiting for your cue"
+            else -> "Watching decks and suggesting moves"
+        }
     }
 
     private fun buildCommandSuggestion(prompt: String, st: DjConsoleState): String {
@@ -418,20 +497,29 @@ class DjAiEngine(
     }
 
     private fun pickNextTrack(st: DjConsoleState, active: DeckUiState, standby: DeckUiState): QueueTrackRow? {
-        val candidates = st.queueTracks.filter { it.mediaId != active.mediaId && it.mediaId != standby.mediaId }
-        if (candidates.isEmpty()) return null
-        val targetBpm = active.bpm.takeIf { it > 0f } ?: candidates.first().bpm
-        val targetEnergy = _ui.value.energyTarget
-        return candidates.minByOrNull { row ->
-            val bpmScore = if (row.bpm > 0f && targetBpm > 0f) {
-                val diff = abs(row.bpm - targetBpm)
-                val wrap = abs(row.bpm * 2 - targetBpm) // half/double time
-                minOf(diff, wrap)
-            } else 20f
-            val keyScore = harmonicDistance(active.camelotKey, row.camelotKey)
-            val energyScore = abs(energyFromBpm(row.bpm) - targetEnergy) * 40f
-            bpmScore + keyScore * 10f + energyScore
+        val candidates = st.queueTracks.filter { row ->
+            row.mediaId != active.mediaId &&
+                row.mediaId != standby.mediaId &&
+                row.mediaId !in recentMediaIds.takeLast(6)
+        }.ifEmpty {
+            st.queueTracks.filter { it.mediaId != active.mediaId && it.mediaId != standby.mediaId }
         }
+        if (candidates.isEmpty()) return null
+        val targetBpm = active.bpm.takeIf { it > 0f } ?: candidates.firstOrNull { it.bpm > 0f }?.bpm ?: 120f
+        val targetEnergy = _ui.value.energyTarget
+        return candidates.minByOrNull { row -> scoreCandidate(row, targetBpm, active.camelotKey, targetEnergy) }
+    }
+
+    private fun scoreCandidate(row: QueueTrackRow, targetBpm: Float, activeKey: String?, targetEnergy: Float): Float {
+        val bpmScore = if (row.bpm > 0f && targetBpm > 0f) {
+            val diff = abs(row.bpm - targetBpm)
+            val halfDouble = minOf(abs(row.bpm * 2 - targetBpm), abs(row.bpm / 2 - targetBpm))
+            minOf(diff, halfDouble)
+        } else 20f
+        val keyScore = harmonicDistance(activeKey, row.camelotKey)
+        val energyScore = abs(energyFromBpm(row.bpm) - targetEnergy) * 40f
+        val recentPenalty = if (row.mediaId in recentMediaIds) 50f else 0f
+        return bpmScore + keyScore * 10f + energyScore + recentPenalty
     }
 
     private fun harmonicDistance(a: String?, b: String?): Int {
@@ -469,9 +557,69 @@ class DjAiEngine(
         }
     }
 
+    private fun plannedDurationMs(uiState: DjAiUiState, flavor: TransitionFlavor = chooseFlavor(uiState.personality, uiState.mixingIntensity)): Long {
+        val base = when (flavor) {
+            TransitionFlavor.QUICK_CUT -> 1200L
+            TransitionFlavor.BACKSPIN -> 1800L
+            TransitionFlavor.DROP_SWAP -> 2500L
+            TransitionFlavor.ECHO_OUT -> 7000L
+            TransitionFlavor.FILTER_SWEEP -> 9000L
+            TransitionFlavor.BASS_SWAP -> 8000L
+            TransitionFlavor.SMOOTH_BLEND -> 10000L
+        }
+        return (base * (0.8f + uiState.mixingIntensity * 0.6f)).toLong()
+    }
+
+    private fun computeMixPointMs(active: DeckUiState, transitionDurMs: Long, uiState: DjAiUiState): Long {
+        val dur = active.durationMs
+        if (dur <= 0L) return 0L
+        val bpm = active.bpm
+        val anchor = active.anchorBeatMs.toLong()
+        if (bpm <= 0f) {
+            // no grid: start so transition ends ~8s before track end
+            return (dur - transitionDurMs - 8000L).coerceAtLeast(dur / 2)
+        }
+        val beatMs = 60_000.0 / bpm
+        val bars = when {
+            uiState.personality == DjPersonality.HIP_HOP -> 4
+            uiState.mixingIntensity > 0.7f -> 8
+            else -> 16
+        }
+        val phraseMs = beatMs * 4.0 * bars
+        val desiredStart = (dur - transitionDurMs - 6000L).coerceAtLeast((dur * 0.55f).toLong())
+        // quantize desiredStart to phrase boundary relative to anchor
+        val phrasesFromAnchor = ((desiredStart - anchor) / phraseMs).roundToLong()
+        var candidate = anchor + (phrasesFromAnchor * phraseMs).toLong()
+        if (candidate + transitionDurMs > dur - 2000L) candidate -= phraseMs.toLong()
+        if (candidate < dur * 0.45f) candidate += phraseMs.toLong()
+        return candidate.coerceIn((dur * 0.4f).toLong(), (dur - transitionDurMs - 1500L).coerceAtLeast((dur * 0.5f).toLong()))
+    }
+
+    private fun isNearPhraseBoundary(deck: DeckUiState): Boolean {
+        val bpm = deck.bpm
+        if (bpm <= 0f) return true
+        val beatMs = 60_000.0 / bpm
+        val phraseMs = beatMs * 4.0 * 8.0 // 8-bar phrase
+        val anchor = deck.anchorBeatMs.toDouble()
+        val pos = deck.positionMs.toDouble()
+        val dist = ((pos - anchor) % phraseMs + phraseMs) % phraseMs
+        val toBoundary = minOf(dist, phraseMs - dist)
+        return toBoundary < beatMs * 1.5
+    }
+
+    private fun msUntilNextBeat(deck: DeckUiState, beatMs: Long): Long {
+        val bpm = deck.bpm
+        if (bpm <= 0f) return 0L
+        val anchor = deck.anchorBeatMs.toDouble()
+        val pos = deck.positionMs.toDouble()
+        val bMs = 60_000.0 / bpm
+        val next = anchor + (kotlin.math.ceil((pos - anchor) / bMs) * bMs)
+        val delta = (next - pos).toLong()
+        return if (delta < 0L) 0L else delta.coerceAtMost(bMs.toLong())
+    }
+
     private fun activeStandby(st: DjConsoleState): Pair<DeckUiState, DeckUiState> {
         val a = st.deckA; val b = st.deckB
-        // prefer the one that's playing and closer to end as active; standby is the other
         return when {
             a.isPlaying && !b.isPlaying -> a to b
             b.isPlaying && !a.isPlaying -> b to a
@@ -485,8 +633,47 @@ class DjAiEngine(
         }
     }
 
+    private fun deck(id: DeckId): DeckUiState = with(controller.state.value) { if (id == DeckId.A) deckA else deckB }
+
     private fun remainingMs(d: DeckUiState): Long = (d.durationMs - d.positionMs).coerceAtLeast(0L)
 
+    private fun rememberTrack(mediaId: String?) {
+        if (mediaId.isNullOrBlank()) return
+        if (recentMediaIds.lastOrNull() == mediaId) return
+        recentMediaIds.addLast(mediaId)
+        while (recentMediaIds.size > 30) recentMediaIds.removeFirst()
+    }
+
+    private fun formatBpm(bpm: Float): String = if (bpm > 0f) "${bpm.roundToInt()} BPM" else ""
+
     private fun lerp(a: Float, b: Float, p: Float): Float = a + (b - a) * p
-    private fun ease(p: Float): Float = (p * p * (3f - 2f * p)).coerceIn(0f, 1f) // smoothstep
+    private fun ease(p: Float): Float = (p * p * (3f - 2f * p)).coerceIn(0f, 1f)
+
+    private fun persist() {
+        val s = _ui.value
+        prefs.edit()
+            .putString("mode", s.mode.name)
+            .putString("personality", s.personality.name)
+            .putFloat("mixingIntensity", s.mixingIntensity)
+            .putFloat("effectsIntensity", s.effectsIntensity)
+            .putFloat("energyTarget", s.energyTarget)
+            .putBoolean("autoDrums", s.autoDrums)
+            .putBoolean("autoEffects", s.autoEffects)
+            .apply()
+    }
+
+    private fun loadUiState(): DjAiUiState {
+        val mode = runCatching { DjAiMode.valueOf(prefs.getString("mode", DjAiMode.OFF.name)!!) }.getOrDefault(DjAiMode.OFF)
+        val personality = runCatching { DjPersonality.valueOf(prefs.getString("personality", DjPersonality.OPEN_FORMAT.name)!!) }.getOrDefault(DjPersonality.OPEN_FORMAT)
+        return DjAiUiState(
+            mode = mode,
+            personality = personality,
+            mixingIntensity = prefs.getFloat("mixingIntensity", 0.6f),
+            effectsIntensity = prefs.getFloat("effectsIntensity", 0.5f),
+            energyTarget = prefs.getFloat("energyTarget", 0.7f),
+            autoDrums = prefs.getBoolean("autoDrums", true),
+            autoEffects = prefs.getBoolean("autoEffects", true),
+            status = if (mode == DjAiMode.OFF) "AI DJ idle" else "AI DJ ready",
+        )
+    }
 }
