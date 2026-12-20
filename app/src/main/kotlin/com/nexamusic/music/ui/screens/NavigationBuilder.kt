@@ -73,6 +73,7 @@ import com.nexamusic.music.ui.screens.settings.diy.PlayerIconsScreen
 import com.nexamusic.music.ui.screens.settings.diy.PresetsScreen
 import com.nexamusic.music.ui.screens.settings.FontSelectionScreen
 import com.nexamusic.music.ui.screens.settings.GlassEffectSettings
+import com.nexamusic.music.ui.screens.settings.MotionFeelSettings
 import com.nexamusic.music.ui.screens.settings.PlayerThemeScreen
 import com.nexamusic.music.ui.screens.settings.BackupAndRestore
 import com.nexamusic.music.ui.screens.settings.CrashLogsSettingsScreen

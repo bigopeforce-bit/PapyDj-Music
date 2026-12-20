@@ -12,9 +12,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.nexamusic.music.constants.CanvasThumbnailAnimationKey
-import com.nexamusic.music.constants.DisableBlurKey
 import com.nexamusic.music.constants.LiquidGlassChromaticAberrationKey
 import com.nexamusic.music.constants.LiquidGlassDepthEffectKey
+import com.nexamusic.music.constants.ReduceDynamicBlurKey
 import com.nexamusic.music.constants.SwipeThumbnailKey
 import com.nexamusic.music.ui.component.SwitchPreference
 import com.nexamusic.music.ui.ios.compat.Text
@@ -29,7 +29,7 @@ fun MotionFeelSettings(
 ) {
     val (canvasThumbAnim, onCanvasThumbAnim) = rememberPreference(CanvasThumbnailAnimationKey, defaultValue = true)
     val (swipeThumbnail, onSwipeThumbnail) = rememberPreference(SwipeThumbnailKey, defaultValue = true)
-    val (disableBlur, onDisableBlur) = rememberPreference(DisableBlurKey, defaultValue = false)
+    val (reduceBlur, onReduceBlur) = rememberPreference(ReduceDynamicBlurKey, defaultValue = false)
     val (glassChromatic, onGlassChromatic) = rememberPreference(LiquidGlassChromaticAberrationKey, defaultValue = true)
     val (glassDepth, onGlassDepth) = rememberPreference(LiquidGlassDepthEffectKey, defaultValue = true)
 
@@ -56,8 +56,8 @@ fun MotionFeelSettings(
         SwitchPreference(
             title = { Text("Reduce blur effects") },
             description = "Turn off blur for a snappier, simpler feel.",
-            checked = disableBlur,
-            onCheckedChange = onDisableBlur,
+            checked = reduceBlur,
+            onCheckedChange = onReduceBlur,
         )
         SwitchPreference(
             title = { Text("Glass chromatic aberration") },
