@@ -42,7 +42,6 @@ import com.nexamusic.music.constants.LyricsAnimationStyle
 import com.nexamusic.music.constants.LyricsAnimationStyleKey
 import com.nexamusic.music.constants.LyricsClickKey
 import com.nexamusic.music.constants.LyricsGlowEffectKey
-import com.nexamusic.music.constants.LyricsPosition
 import com.nexamusic.music.constants.LyricsProviderOrderKey
 import com.nexamusic.music.constants.LyricsRomanizeAsMainKey
 import com.nexamusic.music.constants.LyricsRomanizeBelarusianKey
@@ -71,7 +70,7 @@ import com.nexamusic.music.ui.ios.compat.Button
 import com.nexamusic.music.ui.ios.compat.OutlinedTextField
 import com.nexamusic.music.ui.ios.compat.Switch
 import com.nexamusic.music.ui.ios.compat.Text
-import com.nexamusic.music.ui.ios.theme.AppTheme
+import com.nexamusic.music.ui.ios.compat.AppTheme
 import com.nexamusic.music.utils.dataStore
 import com.nexamusic.music.utils.rememberEnumPreference
 import com.nexamusic.music.utils.rememberPreference
