@@ -288,6 +288,14 @@ fun DjConsoleScreen(
                     onReset = { controller.aiEngine.setEnergyTarget(0.7f) },
                     onValueChange = { controller.aiEngine.setEnergyTarget(it) },
                 )
+                DspSliderRow(
+                    label = "AI FX INTENSITY",
+                    valueText = "${(ai.effectsIntensity * 100).roundToInt()}%",
+                    value = ai.effectsIntensity,
+                    range = 0f..1f,
+                    onReset = { controller.aiEngine.setEffectsIntensity(0.5f) },
+                    onValueChange = { controller.aiEngine.setEffectsIntensity(it) },
+                )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SnapPill("MIX NOW", false, AppleTokens.AccentRed, Modifier.weight(1f)) { controller.aiEngine.triggerTransitionNow() }
                     SnapPill("TAKE CONTROL", true, IosTheme.colors.systemOrange, Modifier.weight(1f)) { controller.aiEngine.takeManualControl() }

@@ -141,6 +141,8 @@ class DjAiEngine(
             "transition" in p || "mix now" in p -> triggerTransitionNow(st)
             "prepare" in p || "next" in p -> prepareNext(st)
             "drum" in p -> { setAutoDrums(true); _ui.update { it.copy(lastAction = "Auto drums enabled") }; persist() }
+            "fx off" in p || "effects off" in p -> { setAutoEffects(false); _ui.update { it.copy(lastAction = "Auto FX disabled") } }
+            "fx" in p || "effect" in p -> { setAutoEffects(true); _ui.update { it.copy(lastAction = "Auto FX enabled") }; persist() }
         }
     }
 
