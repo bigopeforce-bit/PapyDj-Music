@@ -117,6 +117,7 @@ jobs:
             papydj-${{ steps.version.outputs.version_name }}-origin-island.apk
 
       - name: Publish GitHub Release
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
