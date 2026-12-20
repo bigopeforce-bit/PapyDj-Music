@@ -34,21 +34,21 @@ object LyricsProviderRegistry {
     // timestamps. The saved order always takes precedence over this default.
     fun getDefaultProviderOrder(): List<String> = listOf(
         "LrcRed",
-        "BiniLyrics",
-        "BetterLyrics",
-        "BetterLyricsPortato",
         "Paxsenix",
         "PaxsenixSpotify",
         "PaxsenixMusixmatch",
+        "LrcLib",
         "YouLyPlus",
-        "Unison",
+        "BetterLyrics",
+        "BetterLyricsPortato",
         "SimpMusic",
+        "Kugou",
+        "Unison",
         "YouTubeSubtitle",
         "YouTubeMusic",
-        "Megalobiz",
-        "Kugou",
-        "LrcLib",
+        "BiniLyrics",
         "Musixmatch",
+        "Megalobiz",
         "Genius",
     )
 

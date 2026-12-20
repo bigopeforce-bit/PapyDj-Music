@@ -5,74 +5,239 @@
 
 package com.nexamusic.music.ui.screens.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.nexamusic.music.R
 import com.nexamusic.music.constants.AppleMusicLyricsBlurKey
+import com.nexamusic.music.constants.LyricsAnimationStyle
+import com.nexamusic.music.constants.LyricsAnimationStyleKey
+import com.nexamusic.music.constants.LyricsClickKey
 import com.nexamusic.music.constants.LyricsGlowEffectKey
-import com.nexamusic.music.constants.LyricsStandardBlurKey
+import com.nexamusic.music.constants.LyricsPosition
+import com.nexamusic.music.constants.LyricsProviderOrderKey
+import com.nexamusic.music.constants.LyricsRomanizeAsMainKey
+import com.nexamusic.music.constants.LyricsRomanizeBelarusianKey
+import com.nexamusic.music.constants.LyricsRomanizeBulgarianKey
+import com.nexamusic.music.constants.LyricsRomanizeChineseKey
+import com.nexamusic.music.constants.LyricsRomanizeHindiKey
+import com.nexamusic.music.constants.LyricsRomanizeJapaneseKey
+import com.nexamusic.music.constants.LyricsRomanizeKoreanKey
+import com.nexamusic.music.constants.LyricsRomanizeKyrgyzKey
+import com.nexamusic.music.constants.LyricsRomanizeMacedonianKey
+import com.nexamusic.music.constants.LyricsRomanizePunjabiKey
+import com.nexamusic.music.constants.LyricsRomanizeRussianKey
+import com.nexamusic.music.constants.LyricsRomanizeSerbianKey
+import com.nexamusic.music.constants.LyricsRomanizeUkrainianKey
+import com.nexamusic.music.constants.LyricsScrollKey
+import com.nexamusic.music.constants.LyricsTextPositionKey
+import com.nexamusic.music.constants.ShowLyricsKey
+import com.nexamusic.music.lyrics.LyricsProviderRegistry
+import com.nexamusic.music.lyrics.LyricsProviderSettings
+import com.nexamusic.music.ui.component.DraggableLyricsProviderItem
+import com.nexamusic.music.ui.component.DraggableLyricsProviderList
 import com.nexamusic.music.ui.component.IosSettingsGroup
 import com.nexamusic.music.ui.component.IosSettingsItem
+import com.nexamusic.music.ui.component.lyricsStyleLabel
+import com.nexamusic.music.ui.ios.compat.Button
+import com.nexamusic.music.ui.ios.compat.OutlinedTextField
 import com.nexamusic.music.ui.ios.compat.Switch
 import com.nexamusic.music.ui.ios.compat.Text
-import com.nexamusic.music.utils.rememberPreference
+import com.nexamusic.music.ui.ios.theme.AppTheme
+import com.nexamusic.music.utils.dataStore
 import com.nexamusic.music.utils.rememberEnumPreference
-import com.nexamusic.music.constants.LyricsAnimationStyle
-import com.nexamusic.music.ui.component.lyricsStyleLabel
+import com.nexamusic.music.utils.rememberPreference
+import kotlinx.coroutines.launch
+import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
-/** Lyrics look: glow and the two blur modes. Kept apart from the animation style and text layout. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricsSettingsScreen(navController: NavController) {
-    val (animationStyle, selectAnimationStyle) = rememberEnumPreference(com.nexamusic.music.constants.LyricsAnimationStyleKey, LyricsAnimationStyle.FLAMINGO)
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val credentials = remember(context) { context.getSharedPreferences("lyrics_credentials", android.content.Context.MODE_PRIVATE) }
     var paxKey by remember { mutableStateOf(credentials.getString("paxsenix_api_key", "").orEmpty()) }
+
+    val (showLyrics, onShowLyricsChange) = rememberPreference(ShowLyricsKey, defaultValue = true)
+    val (lyricsPosition, onLyricsPositionChange) = rememberEnumPreference(LyricsTextPositionKey, defaultValue = LyricsPosition.LEFT)
+    val (lyricsClick, onLyricsClickChange) = rememberPreference(LyricsClickKey, defaultValue = true)
+    val (lyricsScroll, onLyricsScrollChange) = rememberPreference(LyricsScrollKey, defaultValue = true)
+
+    val (animationStyle, _) = rememberEnumPreference(LyricsAnimationStyleKey, LyricsAnimationStyle.FLAMINGO)
     val (glow, onGlowChange) = rememberPreference(LyricsGlowEffectKey, defaultValue = true)
     val (appleBlur, onAppleBlurChange) = rememberPreference(AppleMusicLyricsBlurKey, defaultValue = true)
-    val (standardBlur, onStandardBlurChange) = rememberPreference(LyricsStandardBlurKey, defaultValue = false)
+
+    val (lyricsProviderOrder, onLyricsProviderOrderChange) = rememberPreference(key = LyricsProviderOrderKey, defaultValue = "")
+
+    // Romanization: mirror Abike's single "Romanized lyrics" toggle by applying to all scripts.
+    val (romanizeJapanese, onRomanizeJapanese) = rememberPreference(LyricsRomanizeJapaneseKey, true)
+    val (romanizeKorean, onRomanizeKorean) = rememberPreference(LyricsRomanizeKoreanKey, true)
+    val (romanizeChinese, onRomanizeChinese) = rememberPreference(LyricsRomanizeChineseKey, true)
+    val (romanizeRussian, onRomanizeRussian) = rememberPreference(LyricsRomanizeRussianKey, true)
+    val (romanizeUkrainian, onRomanizeUkrainian) = rememberPreference(LyricsRomanizeUkrainianKey, true)
+    val (romanizeSerbian, onRomanizeSerbian) = rememberPreference(LyricsRomanizeSerbianKey, true)
+    val (romanizeBulgarian, onRomanizeBulgarian) = rememberPreference(LyricsRomanizeBulgarianKey, true)
+    val (romanizeBelarusian, onRomanizeBelarusian) = rememberPreference(LyricsRomanizeBelarusianKey, true)
+    val (romanizeKyrgyz, onRomanizeKyrgyz) = rememberPreference(LyricsRomanizeKyrgyzKey, true)
+    val (romanizeMacedonian, onRomanizeMacedonian) = rememberPreference(LyricsRomanizeMacedonianKey, true)
+    val (romanizeHindi, onRomanizeHindi) = rememberPreference(LyricsRomanizeHindiKey, true)
+    val (romanizePunjabi, onRomanizePunjabi) = rememberPreference(LyricsRomanizePunjabiKey, true)
+    val romanizedOn = romanizeJapanese || romanizeKorean || romanizeChinese || romanizeRussian ||
+        romanizeUkrainian || romanizeSerbian || romanizeBulgarian || romanizeBelarusian ||
+        romanizeKyrgyz || romanizeMacedonian || romanizeHindi || romanizePunjabi
+    fun setAllRomanization(enabled: Boolean) {
+        onRomanizeJapanese(enabled); onRomanizeKorean(enabled); onRomanizeChinese(enabled)
+        onRomanizeRussian(enabled); onRomanizeUkrainian(enabled); onRomanizeSerbian(enabled)
+        onRomanizeBulgarian(enabled); onRomanizeBelarusian(enabled); onRomanizeKyrgyz(enabled)
+        onRomanizeMacedonian(enabled); onRomanizeHindi(enabled); onRomanizePunjabi(enabled)
+    }
+
+    var showProviderPriorityDialog by rememberSaveable { mutableStateOf(false) }
+    if (showProviderPriorityDialog) {
+        val defaultOrder = LyricsProviderRegistry.getDefaultProviderOrder()
+        val providerPreferences by context.dataStore.data.collectAsStateWithLifecycle(initialValue = emptyPreferences())
+        val enabledStates = defaultOrder.associateWith {
+            providerPreferences[LyricsProviderSettings.enabledKey(it)] ?: LyricsProviderSettings.defaultEnabled(it)
+        }
+        val savedOrder = LyricsProviderRegistry.deserializeProviderOrder(lyricsProviderOrder)
+        val normalizedOrder = savedOrder + defaultOrder.filter { it !in savedOrder }
+        val lyricsIcon = painterResource(R.drawable.lyrics)
+        val draggableItems = remember { mutableStateListOf<DraggableLyricsProviderItem>() }
+        LaunchedEffect(normalizedOrder, enabledStates) {
+            draggableItems.clear()
+            draggableItems.addAll(
+                normalizedOrder.map { name ->
+                    DraggableLyricsProviderItem(
+                        id = name,
+                        name = LyricsProviderRegistry.getDisplayName(name),
+                        icon = lyricsIcon,
+                        enabled = enabledStates[name] ?: LyricsProviderSettings.defaultEnabled(name),
+                    )
+                }
+            )
+        }
+        val cardShape = AbsoluteSmoothCornerShape(30.dp, 60)
+        val blockShape = AbsoluteSmoothCornerShape(22.dp, 60)
+        val actionShape = AbsoluteSmoothCornerShape(18.dp, 60)
+        BasicAlertDialog(onDismissRequest = { showProviderPriorityDialog = false }) {
+            Surface(
+                modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 360.dp),
+                shape = cardShape,
+                color = AppTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 8.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Surface(shape = blockShape, color = AppTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(text = stringResource(R.string.lyrics_provider_priority), style = AppTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = AppTheme.colorScheme.onSecondaryContainer)
+                            Text(text = stringResource(R.string.lyrics_provider_priority_desc), style = AppTheme.typography.bodySmall, color = AppTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Surface(shape = blockShape, color = AppTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().height(320.dp)) {
+                        DraggableLyricsProviderList(
+                            items = draggableItems,
+                            onItemsReordered = { reordered ->
+                                onLyricsProviderOrderChange(LyricsProviderRegistry.serializeProviderOrder(reordered.map { it.id }))
+                            },
+                            onToggleEnabled = { id ->
+                                scope.launch {
+                                    context.dataStore.edit { prefs ->
+                                        val key = LyricsProviderSettings.enabledKey(id)
+                                        prefs[key] = !(prefs[key] ?: LyricsProviderSettings.defaultEnabled(id))
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Button(onClick = { showProviderPriorityDialog = false }, shape = actionShape) {
+                            Text(text = stringResource(R.string.close))
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     SettingsPage(navController = navController, title = stringResource(R.string.lyrics), horizontalPadding = 16.dp) {
-        IosSettingsGroup(title = stringResource(R.string.lyrics_animation_style), items = listOf(
-            IosSettingsItem(
-                icon = painterResource(R.drawable.lyrics),
-                title = { Text(lyricsStyleLabel(animationStyle)) },
-                description = { Text(stringResource(R.string.lyrics_centered_scroll_description)) },
-                onClick = { SettingsSheets.open = SettingsAction.LyricsStyle },
-            ),
-        ))
-        LyricsFontSettings()
-        IosSettingsGroup(title = "Lyrics sources", items = listOf(
-            IosSettingsItem(
-                icon = painterResource(R.drawable.lyrics),
-                title = { Text("Provider order and availability") },
-                description = { Text("Drag to reorder sources and enable or disable each provider.") },
-                onClick = { navController.navigate("settings/content/advanced") },
-            ),
-        ))
-        com.nexamusic.music.ui.ios.compat.OutlinedTextField(
-            value = paxKey,
-            onValueChange = {
-                paxKey = it
-                credentials.edit().putString("paxsenix_api_key", it.trim()).apply()
-            },
-            label = { Text("PaxSenix API key") },
-            supportingText = { Text("Used by PaxSenix Spotify and Musixmatch sources") },
-            singleLine = true,
-            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-        )
+        // DISPLAY
         IosSettingsGroup(
-            title = "Lyrics effects",
+            title = "Display",
             items = listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text("Synced lyrics") },
+                    description = { Text("Show lyrics in the player when available.") },
+                    trailingContent = { Switch(checked = showLyrics, onCheckedChange = onShowLyricsChange) },
+                    onClick = { onShowLyricsChange(!showLyrics) },
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text("Lyrics alignment") },
+                    description = { Text(if (lyricsPosition == LyricsPosition.LEFT) "Left" else "Centre") },
+                    onClick = { onLyricsPositionChange(if (lyricsPosition == LyricsPosition.LEFT) LyricsPosition.CENTER else LyricsPosition.LEFT) },
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text("Tap lyrics to open") },
+                    description = { Text("Jump to the full lyrics view by tapping the lyrics.") },
+                    trailingContent = { Switch(checked = lyricsClick, onCheckedChange = onLyricsClickChange) },
+                    onClick = { onLyricsClickChange(!lyricsClick) },
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text("Auto-scroll lyrics") },
+                    description = { Text("Keep the current line in view as the song plays.") },
+                    trailingContent = { Switch(checked = lyricsScroll, onCheckedChange = onLyricsScrollChange) },
+                    onClick = { onLyricsScrollChange(!lyricsScroll) },
+                ),
+            ),
+        )
+
+        LyricsFontSettings()
+
+        // EFFECTS
+        IosSettingsGroup(
+            title = "Effects",
+            items = listOf(
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text("Lyrics animation") },
+                    description = { Text(lyricsStyleLabel(animationStyle)) },
+                    onClick = { SettingsSheets.open = SettingsAction.LyricsStyle },
+                ),
                 IosSettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_glow_effect)) },
@@ -82,20 +247,50 @@ fun LyricsSettingsScreen(navController: NavController) {
                 ),
                 IosSettingsItem(
                     icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.apple_music_lyrics_blur)) },
-                    description = { Text(stringResource(R.string.apple_music_lyrics_blur_desc)) },
+                    title = { Text("Blur unfocused lyrics") },
+                    description = { Text("Keeps the spotlight on the current line.") },
                     trailingContent = { Switch(checked = appleBlur, onCheckedChange = onAppleBlurChange) },
                     onClick = { onAppleBlurChange(!appleBlur) },
                 ),
+            ),
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        // SOURCES
+        IosSettingsGroup(
+            title = "Sources",
+            items = listOf(
                 IosSettingsItem(
                     icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.standard_lyrics_blur)) },
-                    description = { Text(stringResource(R.string.apple_music_lyrics_blur_desc)) },
-                    trailingContent = { Switch(checked = standardBlur, onCheckedChange = onStandardBlurChange) },
-                    onClick = { onStandardBlurChange(!standardBlur) },
+                    title = { Text("Lyrics sources") },
+                    description = { Text("Choose order and availability. Sources are tried in order; the first with lyrics wins.") },
+                    onClick = { showProviderPriorityDialog = true },
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.language),
+                    title = { Text("Romanized lyrics") },
+                    description = { Text("Show a line in Latin letters under lyrics in other scripts.") },
+                    trailingContent = { Switch(checked = romanizedOn, onCheckedChange = { setAllRomanization(it) }) },
+                    onClick = { setAllRomanization(!romanizedOn) },
                 ),
             ),
         )
+
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = paxKey,
+            onValueChange = {
+                paxKey = it
+                credentials.edit().putString("paxsenix_api_key", it.trim()).apply()
+            },
+            label = { Text("PaxSenix API key") },
+            supportingText = { Text("Optional: used by Paxsenix Spotify/Musixmatch sources.") },
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        )
+
         Spacer(Modifier.height(32.dp))
     }
 }
