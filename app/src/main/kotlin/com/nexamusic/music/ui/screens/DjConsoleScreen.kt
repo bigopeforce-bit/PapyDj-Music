@@ -95,7 +95,7 @@ fun DjConsoleScreen(
     val controller = remember(playerConnection) { playerConnection.djRemixController }
     val state by controller.state.collectAsStateWithLifecycle()
     val (remixConsoleEnabled, onRemixConsoleEnabledChange) = rememberPreference(RemixConsoleEnabledKey, true)
-    val (hookTrimPref, onHookTrimPrefChange) = rememberPreference(HookFirstTrimEnabledKey, true)
+    val (hookTrimPref, onHookTrimPrefChange) = rememberPreference(HookFirstTrimEnabledKey, false)
     val (hookWindowSec, onHookWindowSecChange) = rememberPreference(HookWindowSecondsKey, 65)
     var mixerDeck by remember { mutableStateOf(DeckId.A) }
     var showQueueLoader by remember { mutableStateOf(false) }
