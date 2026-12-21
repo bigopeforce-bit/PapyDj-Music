@@ -38,9 +38,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.nexamusic.music.R
 import com.nexamusic.music.constants.AppleMusicLyricsBlurKey
+import com.nexamusic.music.constants.FullscreenLyricsCollapseTopKey
 import com.nexamusic.music.constants.LyricsAnimationStyle
 import com.nexamusic.music.constants.LyricsAnimationStyleKey
 import com.nexamusic.music.constants.LyricsClickKey
+import com.nexamusic.music.constants.LyricsFontKey
 import com.nexamusic.music.constants.LyricsGlowEffectKey
 import com.nexamusic.music.constants.LyricsProviderOrderKey
 import com.nexamusic.music.constants.LyricsRomanizeAsMainKey
@@ -58,6 +60,7 @@ import com.nexamusic.music.constants.LyricsRomanizeSerbianKey
 import com.nexamusic.music.constants.LyricsRomanizeUkrainianKey
 import com.nexamusic.music.constants.LyricsScrollKey
 import com.nexamusic.music.constants.LyricsTextPositionKey
+import com.nexamusic.music.constants.LyricsTextSizeKey
 import com.nexamusic.music.constants.ShowLyricsKey
 import com.nexamusic.music.lyrics.LyricsProviderRegistry
 import com.nexamusic.music.lyrics.LyricsProviderSettings
@@ -75,6 +78,7 @@ import com.nexamusic.music.utils.dataStore
 import com.nexamusic.music.utils.rememberEnumPreference
 import com.nexamusic.music.utils.rememberPreference
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -95,6 +99,25 @@ fun LyricsSettingsScreen(navController: NavController) {
     val (appleBlur, onAppleBlurChange) = rememberPreference(AppleMusicLyricsBlurKey, defaultValue = true)
 
     val (lyricsProviderOrder, onLyricsProviderOrderChange) = rememberPreference(key = LyricsProviderOrderKey, defaultValue = "")
+
+    // Abike-style rows: text size and full-screen immersion. Both are backed by real preferences.
+    val (controlsVisibleInFullscreen, onControlsVisibleInFullscreenChange) = rememberPreference(FullscreenLyricsCollapseTopKey, defaultValue = true)
+    val appearancePrefs by context.dataStore.data.collectAsStateWithLifecycle(initialValue = emptyPreferences())
+    val lyricsSize = appearancePrefs[LyricsTextSizeKey] ?: 30f
+    val lyricsFont = appearancePrefs[LyricsFontKey] ?: "default"
+    val sizePercent = ((lyricsSize / 30f) * 100f).roundToInt()
+    val fontLabel = when (lyricsFont) {
+        "default" -> "Standard"
+        "rounded" -> "Rounded"
+        "serif" -> "Serif"
+        "monospace" -> "Mono"
+        else -> "Custom"
+    }
+    var showFontSettings by rememberSaveable { mutableStateOf(false) }
+    val sourceSummary = LyricsProviderRegistry.deserializeProviderOrder(lyricsProviderOrder)
+        .ifEmpty { LyricsProviderRegistry.getDefaultProviderOrder() }
+        .map(LyricsProviderRegistry::getDisplayName)
+        .joinToString(", then ")
 
     // Romanization: mirror Abike's single "Romanized lyrics" toggle by applying to all scripts.
     val (romanizeJapanese, onRomanizeJapanese) = rememberPreference(LyricsRomanizeJapaneseKey, true)
@@ -190,6 +213,30 @@ fun LyricsSettingsScreen(navController: NavController) {
         }
     }
 
+    if (showFontSettings) {
+        BasicAlertDialog(onDismissRequest = { showFontSettings = false }) {
+            Surface(
+                modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 420.dp),
+                shape = AbsoluteSmoothCornerShape(30.dp, 60),
+                color = AppTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 8.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Lyrics text size and font", style = AppTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    LyricsFontSettings()
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Button(onClick = { showFontSettings = false }, shape = AbsoluteSmoothCornerShape(18.dp, 60)) {
+                            Text(text = stringResource(R.string.close))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     SettingsPage(navController = navController, title = stringResource(R.string.lyrics), horizontalPadding = 16.dp) {
         // DISPLAY
         IosSettingsGroup(
@@ -198,9 +245,15 @@ fun LyricsSettingsScreen(navController: NavController) {
                 IosSettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text("Synced lyrics") },
-                    description = { Text("Show lyrics in the player when available.") },
+                    description = { Text("Lights up the words as they're sung") },
                     trailingContent = { Switch(checked = showLyrics, onCheckedChange = onShowLyricsChange) },
                     onClick = { onShowLyricsChange(!showLyrics) },
+                ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text("Lyrics text size") },
+                    description = { Text("$sizePercent% · $fontLabel") },
+                    onClick = { showFontSettings = true },
                 ),
                 IosSettingsItem(
                     icon = painterResource(R.drawable.lyrics),
@@ -222,10 +275,20 @@ fun LyricsSettingsScreen(navController: NavController) {
                     trailingContent = { Switch(checked = lyricsScroll, onCheckedChange = onLyricsScrollChange) },
                     onClick = { onLyricsScrollChange(!lyricsScroll) },
                 ),
+                IosSettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text("Lyrics take the screen") },
+                    description = { Text("In full-screen lyrics, hide the controls so the words fill the screen.") },
+                    trailingContent = {
+                        Switch(
+                            checked = !controlsVisibleInFullscreen,
+                            onCheckedChange = { onControlsVisibleInFullscreenChange(!it) },
+                        )
+                    },
+                    onClick = { onControlsVisibleInFullscreenChange(!controlsVisibleInFullscreen) },
+                ),
             ),
         )
-
-        LyricsFontSettings()
 
         // EFFECTS
         IosSettingsGroup(
@@ -234,7 +297,8 @@ fun LyricsSettingsScreen(navController: NavController) {
                 IosSettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text("Lyrics animation") },
-                    description = { Text(lyricsStyleLabel(animationStyle)) },
+                    description = { Text("The current line grows and the rest soften") },
+                    trailingContent = { Text(lyricsStyleLabel(animationStyle)) },
                     onClick = { SettingsSheets.open = SettingsAction.LyricsStyle },
                 ),
                 IosSettingsItem(
@@ -263,7 +327,7 @@ fun LyricsSettingsScreen(navController: NavController) {
                 IosSettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text("Lyrics sources") },
-                    description = { Text("Choose order and availability. Sources are tried in order; the first with lyrics wins.") },
+                    description = { Text(sourceSummary) },
                     onClick = { showProviderPriorityDialog = true },
                 ),
                 IosSettingsItem(
