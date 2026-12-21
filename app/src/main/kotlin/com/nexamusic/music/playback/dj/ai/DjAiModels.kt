@@ -41,6 +41,7 @@ data class DjAiUiState(
     val autoEffects: Boolean = true,
     val energyTarget: Float = 0.7f,
     val history: List<String> = emptyList(),
+    val armedAction: String = "",
 )
 
 data class DjAiDecisionLog(

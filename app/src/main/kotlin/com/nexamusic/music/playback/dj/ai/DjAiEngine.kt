@@ -100,7 +100,8 @@ class DjAiEngine(
     fun stop(reason: String = "AI DJ stopped") {
         loopJob?.cancel(); loopJob = null
         pendingTransition = null
-        _ui.update { it.copy(running = false, status = reason, activity = "", plannedTransitionSec = null) }
+        runCatching { controller.setFilter(DeckId.A, 0f); controller.setFilter(DeckId.B, 0f) }
+        _ui.update { it.copy(running = false, status = reason, activity = "", plannedTransitionSec = null, armedAction = "") }
         persist()
     }
 
@@ -108,7 +109,8 @@ class DjAiEngine(
         // immediate: stop issuing new autonomous commands and cancel pending transition, preserve audio
         pendingTransition = null
         loopJob?.cancel(); loopJob = null
-        _ui.update { it.copy(mode = DjAiMode.ASSISTANT, running = false, status = "Manual control", activity = "You are in control; AI standing by", plannedTransitionSec = null) }
+        runCatching { controller.setFilter(DeckId.A, 0f); controller.setFilter(DeckId.B, 0f) }
+        _ui.update { it.copy(mode = DjAiMode.ASSISTANT, running = false, status = "Manual control", activity = "You are in control; AI standing by", plannedTransitionSec = null, armedAction = "") }
         persist()
         ensureLoop() // keep assistant suggestions alive
     }
@@ -118,7 +120,8 @@ class DjAiEngine(
         if (_ui.value.mode == DjAiMode.AUTONOMOUS && _ui.value.running) {
             pendingTransition = null
             loopJob?.cancel(); loopJob = null
-            _ui.update { it.copy(mode = DjAiMode.ASSISTANT, running = false, status = "Manual control", activity = "Manual override: $action", lastAction = "Took over after $action", plannedTransitionSec = null) }
+            runCatching { controller.setFilter(DeckId.A, 0f); controller.setFilter(DeckId.B, 0f) }
+            _ui.update { it.copy(mode = DjAiMode.ASSISTANT, running = false, status = "Manual control", activity = "Manual override: $action", lastAction = "Took over after $action", plannedTransitionSec = null, armedAction = "") }
             logDecision("Manual override: $action")
             persist()
             ensureLoop()
@@ -228,6 +231,23 @@ class DjAiEngine(
         } else {
             ai { controller.togglePlayPause(active.id) }
         }
+    }
+
+    fun armMixWindow() {
+        val st = controller.state.value
+        val (active, standby) = activeStandby(st)
+        if (active.mediaId == null || standby.mediaId == null) {
+            _ui.update { it.copy(status = "Cannot arm mix", activity = "Load tracks on both decks first", armedAction = "") }
+            return
+        }
+        val msg = "Armed: will mix at next window"
+        _ui.update { it.copy(armedAction = msg, lastAction = msg, activity = msg) }
+        logDecision(msg)
+    }
+
+    fun cancelArmedMix() {
+        _ui.update { it.copy(armedAction = "", activity = if (it.mode == DjAiMode.AUTONOMOUS) "Autonomous DJ active" else "Armed mix cancelled") }
+        logDecision("Armed mix cancelled")
     }
 
     private fun ensureLoop() {
@@ -355,13 +375,13 @@ class DjAiEngine(
 
         val transitionDur = plannedDurationMs(uiState)
         val mixPoint = computeMixPointMs(active, transitionDur, uiState)
-        val untilMix = rem - (active.durationMs - mixPoint).coerceAtLeast(0L)
 
         // show countdown / waiting state
         if (rem > (active.durationMs - mixPoint)) {
             val secs = ((rem - (active.durationMs - mixPoint)) / 1000L).toInt().coerceAtLeast(0)
             val phraseHint = if (active.bpm > 0f) "Waiting for phrase boundary" else "Waiting for mix window"
-            _ui.update { it.copy(plannedTransitionSec = secs, activity = "$phraseHint • mix in ${secs}s") }
+            val armed = uiState.armedAction.isNotBlank()
+            _ui.update { it.copy(plannedTransitionSec = secs, activity = if (armed) "Armed: mixing in ${secs}s" else "$phraseHint • mix in ${secs}s") }
             // not time yet; but if we are within 2s of boundary, trigger
             if (secs > 2) return
         }
@@ -373,6 +393,10 @@ class DjAiEngine(
         if (!timeToGo) return
 
         val flavor = chooseFlavor(uiState.personality, uiState.mixingIntensity)
+        if (uiState.armedAction.isNotBlank()) {
+            _ui.update { it.copy(armedAction = "", lastAction = "Armed mix triggered") }
+            logDecision("Armed mix triggered")
+        }
         beginTransition(active.id, standby.id, flavor, st)
     }
 

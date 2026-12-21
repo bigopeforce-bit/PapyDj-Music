@@ -301,11 +301,21 @@ fun DjConsoleScreen(
                     SnapPill("MIX NOW", false, AppleTokens.AccentRed, Modifier.weight(1f)) { controller.aiEngine.triggerTransitionNow() }
                     SnapPill("APPLY", true, IosTheme.colors.systemGreen, Modifier.weight(1f)) { controller.aiEngine.applySuggestion() }
                 }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val armed = ai.armedAction.isNotBlank()
+                    SnapPill(if (armed) "ARMED" else "ARM MIX", armed, IosTheme.colors.systemYellow, Modifier.weight(1f)) {
+                        if (armed) controller.aiEngine.cancelArmedMix() else controller.aiEngine.armMixWindow()
+                    }
+                    SnapPill("TAKE CONTROL", true, IosTheme.colors.systemOrange, Modifier.weight(1f)) { controller.aiEngine.takeManualControl() }
+                }
                 if (ai.nextTrackTitle != null) {
                     Text("Next: ${ai.nextTrackTitle}${ai.nextTrackArtist?.let { " • $it" } ?: ""}", fontSize = 11.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (ai.suggestions.isNotEmpty()) {
                     Text(ai.suggestions.take(2).joinToString("  •  "), fontSize = 10.sp, color = IosTheme.colors.tertiaryLabel, maxLines = 2)
+                }
+                if (ai.armedAction.isNotBlank()) {
+                    Text(ai.armedAction, fontSize = 10.sp, color = IosTheme.colors.systemYellow, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (ai.lastAction.isNotBlank()) {
                     Text("Last: ${ai.lastAction}", fontSize = 10.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
