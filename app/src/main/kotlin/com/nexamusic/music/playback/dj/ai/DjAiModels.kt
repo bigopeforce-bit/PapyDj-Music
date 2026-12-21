@@ -42,6 +42,8 @@ data class DjAiUiState(
     val energyTarget: Float = 0.7f,
     val history: List<String> = emptyList(),
     val armedAction: String = "",
+    /** Exact action APPLY will commit in assistant mode; shown before the user commits. */
+    val preview: String = "",
 )
 
 data class DjAiDecisionLog(

@@ -296,6 +296,16 @@ fun DjConsoleScreen(
                     onReset = { controller.aiEngine.setEffectsIntensity(0.5f) },
                     onValueChange = { controller.aiEngine.setEffectsIntensity(it) },
                 )
+                if (ai.mode == DjAiMode.ASSISTANT && ai.preview.isNotBlank()) {
+                    Text(
+                        ai.preview,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = IosTheme.colors.systemGreen,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SnapPill("PREP NEXT", false, IosTheme.colors.systemCyan, Modifier.weight(1f)) { controller.aiEngine.prepareSuggestedNext() }
                     SnapPill("MIX NOW", false, AppleTokens.AccentRed, Modifier.weight(1f)) { controller.aiEngine.triggerTransitionNow() }
