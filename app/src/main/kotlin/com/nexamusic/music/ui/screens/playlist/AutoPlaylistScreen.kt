@@ -374,7 +374,7 @@ fun AutoPlaylistScreen(
                             }
                         } else {
                             item(key = "empty_placeholder") {
-                                val hint = when (playlist) {
+                                val hint = when (viewModel.playlist) {
                                     "liked" -> "Songs you like will appear here. Tap the heart on any song to save it."
                                     "downloaded" -> "Downloaded songs will appear here. Download a song to listen offline."
                                     "uploaded" -> "Uploaded songs will appear here when your account has uploads."
