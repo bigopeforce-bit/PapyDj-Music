@@ -113,6 +113,22 @@ class DjAiEngine(
         ensureLoop() // keep assistant suggestions alive
     }
 
+    /** Called by controller when the human touches real console controls. */
+    fun onUserConsoleAction(action: String) {
+        if (_ui.value.mode == DjAiMode.AUTONOMOUS && _ui.value.running) {
+            pendingTransition = null
+            loopJob?.cancel(); loopJob = null
+            _ui.update { it.copy(mode = DjAiMode.ASSISTANT, running = false, status = "Manual control", activity = "Manual override: $action", lastAction = "Took over after $action", plannedTransitionSec = null) }
+            persist()
+            ensureLoop()
+        }
+    }
+
+    private inline fun <T> ai(block: () -> T): T {
+        controller.aiDriving = true
+        return try { block() } finally { controller.aiDriving = false }
+    }
+
     fun setPersonality(p: DjPersonality) { _ui.update { it.copy(personality = p, lastAction = "Personality: ${p.label}") }; persist() }
     fun setMixingIntensity(v: Float) { _ui.update { it.copy(mixingIntensity = v.coerceIn(0f,1f)) }; persist() }
     fun setEffectsIntensity(v: Float) { _ui.update { it.copy(effectsIntensity = v.coerceIn(0f,1f)) }; persist() }
@@ -151,18 +167,18 @@ class DjAiEngine(
         val next = pickNextTrack(st, active, standby)
         if (next != null) {
             _ui.update { it.copy(activity = "Preparing ${next.title} on Deck ${standby.id.name}") }
-            controller.loadQueueIndexToDeck(next.index, standby.id)
+            ai { controller.loadQueueIndexToDeck(next.index, standby.id) }
             lastPrepMediaId = next.mediaId
             rememberTrack(next.mediaId)
             // align tempo for smoother mix (real engine tempo control)
             if (active.bpm > 0f) {
-                controller.syncBpm(standby.id)
+                ai { controller.syncBpm(standby.id) }
             }
-            controller.setEq(standby.id, 0f, 0f, -2f) // slight HF rolloff before entry
+            ai { controller.setEq(standby.id, 0f, 0f, -2f) } // slight HF rolloff before entry
             _ui.update { it.copy(nextTrackTitle = next.title, nextTrackArtist = next.artist, lastAction = "Prepared ${next.title} on Deck ${standby.id.name}", activity = "Next track ready on Deck ${standby.id.name}") }
         } else {
             // fallback: let controller pick next from queue order
-            controller.loadNextFromQueue(standby.id)
+            ai { controller.loadNextFromQueue(standby.id) }
             _ui.update { it.copy(lastAction = "Prepared next queue track on Deck ${standby.id.name}", activity = "Prepared fallback next track") }
         }
     }
@@ -257,15 +273,15 @@ class DjAiEngine(
             return
         }
         if (a.mediaId != null && !a.isPlaying && !b.isPlaying) {
-            controller.togglePlayPause(DeckId.A)
-            controller.setCrossfader(-1f)
+            ai { controller.togglePlayPause(DeckId.A) }
+            ai { controller.setCrossfader(-1f) }
             rememberTrack(a.mediaId)
             _ui.update { it.copy(activity = "Playing Deck A") }
             return
         }
         if (b.mediaId != null && !a.isPlaying && !b.isPlaying) {
-            controller.togglePlayPause(DeckId.B)
-            controller.setCrossfader(1f)
+            ai { controller.togglePlayPause(DeckId.B) }
+            ai { controller.setCrossfader(1f) }
             rememberTrack(b.mediaId)
             _ui.update { it.copy(activity = "Playing Deck B") }
         }
@@ -278,15 +294,15 @@ class DjAiEngine(
         val next = pickNextTrack(st, active, standby) ?: return
         if (next.mediaId == standby.mediaId || next.mediaId == lastPrepMediaId) return
         _ui.update { it.copy(activity = "Preparing Deck ${standby.id.name}: ${next.title}") }
-        controller.loadQueueIndexToDeck(next.index, standby.id)
+        ai { controller.loadQueueIndexToDeck(next.index, standby.id) }
         lastPrepMediaId = next.mediaId
         rememberTrack(next.mediaId)
         if (active.bpm > 0f && next.bpm > 0f) {
-            controller.syncBpm(standby.id)
+            ai { controller.syncBpm(standby.id) }
             _ui.update { it.copy(activity = "Beatmatching Deck ${standby.id.name} to ${active.bpm.roundToInt()} BPM") }
         }
-        controller.setEq(standby.id, 0f, 0f, -2f)
-        controller.setFilter(standby.id, 0f)
+        ai { controller.setEq(standby.id, 0f, 0f, -2f) }
+        ai { controller.setFilter(standby.id, 0f) }
         _ui.update { it.copy(nextTrackTitle = next.title, nextTrackArtist = next.artist, lastAction = "Prepared ${next.title} on Deck ${standby.id.name}") }
     }
 
@@ -324,13 +340,13 @@ class DjAiEngine(
         val toDeck = if (to == DeckId.A) st.deckA else st.deckB
         val fromDeck = if (from == DeckId.A) st.deckA else st.deckB
         if (toDeck.mediaId == null) return
-        if (!toDeck.isPlaying) controller.togglePlayPause(to)
+        if (!toDeck.isPlaying) ai { controller.togglePlayPause(to) }
         if (fromDeck.bpm > 0f && toDeck.bpm > 0f) {
             _ui.update { it.copy(activity = "Beatmatching decks (${fromDeck.bpm.roundToInt()} → ${toDeck.bpm.roundToInt()} BPM)") }
-            controller.syncBpm(to)
+            ai { controller.syncBpm(to) }
         }
-        controller.setCrossfaderCurve(CrossfaderCurve.EQUAL_POWER)
-        if (from == DeckId.A) controller.setCrossfader(-1f) else controller.setCrossfader(1f)
+        ai { ai { controller.setCrossfaderCurve(CrossfaderCurve.EQUAL_POWER) } }
+        if (from == DeckId.A) ai { controller.setCrossfader(-1f) } else ai { controller.setCrossfader(1f) }
         val dur = plannedDurationMs(_ui.value, flavor)
         pendingTransition = PendingTransition(from, to, System.currentTimeMillis(), dur, flavor)
         _ui.update { it.copy(activity = "Performing transition ${from.name}→${to.name} (${flavor.label})", lastAction = "Transition: ${flavor.label}", plannedTransitionSec = 0, status = "Autonomous DJ active") }
@@ -341,7 +357,7 @@ class DjAiEngine(
         val now = System.currentTimeMillis()
         val p = ((now - tr.startAtMs).toFloat() / tr.durationMs.toFloat()).coerceIn(0f, 1f)
         val xf = if (tr.from == DeckId.A) lerp(-1f, 1f, ease(p)) else lerp(1f, -1f, ease(p))
-        controller.setCrossfader(xf)
+        ai { controller.setCrossfader(xf) }
         _ui.update { it.copy(activity = "Performing transition ${tr.from.name}→${tr.to.name} ${(p * 100).roundToInt()}%") }
 
         when (tr.flavor) {
@@ -349,16 +365,16 @@ class DjAiEngine(
                 val outLow = lerp(0f, -10f, p)
                 val inLow = lerp(-10f, 0f, p)
                 val inHigh = lerp(-4f, 0f, p)
-                controller.setEq(tr.from, outLow, 0f, lerp(0f, -2f, p))
-                controller.setEq(tr.to, inLow, 0f, inHigh)
+                ai { controller.setEq(tr.from, outLow, 0f, lerp(0f, -2f, p)) }
+                ai { controller.setEq(tr.to, inLow, 0f, inHigh) }
             }
             TransitionFlavor.FILTER_SWEEP -> {
-                controller.setFilter(tr.from, lerp(0f, 0.85f, p))
-                controller.setFilter(tr.to, lerp(-0.6f, 0f, p))
+                ai { controller.setFilter(tr.from, lerp(0f, 0.85f, p)) }
+                ai { controller.setFilter(tr.to, lerp(-0.6f, 0f, p)) }
                 _ui.update { it.copy(activity = "Applying filter sweep ${(p * 100).roundToInt()}%") }
             }
             TransitionFlavor.DROP_SWAP, TransitionFlavor.QUICK_CUT -> {
-                if (p > 0.5f) controller.setEq(tr.from, -8f, 0f, 0f) else controller.setEq(tr.to, -8f, 0f, 0f)
+                if (p > 0.5f) ai { controller.setEq(tr.from, -8f, 0f, 0f) } else ai { controller.setEq(tr.to, -8f, 0f, 0f) }
             }
             else -> {}
         }
@@ -371,15 +387,15 @@ class DjAiEngine(
     }
 
     private fun finishTransition(tr: PendingTransition) {
-        controller.setCrossfader(if (tr.to == DeckId.A) -1f else 1f)
-        controller.setFilter(tr.from, 0f)
-        controller.setFilter(tr.to, 0f)
-        controller.setEq(tr.from, 0f, 0f, 0f)
-        controller.setEq(tr.to, 0f, 0f, 0f)
+        ai { controller.setCrossfader(if (tr.to == DeckId.A) -1f else 1f) }
+        ai { controller.setFilter(tr.from, 0f) }
+        ai { controller.setFilter(tr.to, 0f) }
+        ai { controller.setEq(tr.from, 0f, 0f, 0f) }
+        ai { controller.setEq(tr.to, 0f, 0f, 0f) }
         clearTransitionFx(tr.to, tr.from, tr.flavor)
         val st = controller.state.value
         val fromDeck = if (tr.from == DeckId.A) st.deckA else st.deckB
-        if (fromDeck.isPlaying) controller.togglePlayPause(tr.from)
+        if (fromDeck.isPlaying) ai { controller.togglePlayPause(tr.from) }
         lastTransitionAtMs = System.currentTimeMillis()
         pendingTransition = null
         _ui.update { it.copy(activity = "Mix complete on Deck ${tr.to.name}. Preparing next track...", lastAction = "Completed ${tr.flavor.label}") }
@@ -390,13 +406,13 @@ class DjAiEngine(
 
     private fun applyTransitionFxStart(incoming: DeckId, outgoing: DeckId, flavor: TransitionFlavor) {
         val fxLevel = _ui.value.effectsIntensity
-        controller.setFxDepth(incoming, 0.25f + fxLevel * 0.6f)
-        controller.setFxDepth(outgoing, 0.25f + fxLevel * 0.6f)
+        ai { controller.setFxDepth(incoming, 0.25f + fxLevel * 0.6f) }
+        ai { controller.setFxDepth(outgoing, 0.25f + fxLevel * 0.6f) }
         when (flavor) {
-            TransitionFlavor.ECHO_OUT -> { if (DjEffectType.DELAY !in deck(outgoing).activeEffects) controller.toggleEffect(outgoing, DjEffectType.DELAY) }
-            TransitionFlavor.FILTER_SWEEP -> { if (DjEffectType.FLANGER !in deck(outgoing).activeEffects) controller.toggleEffect(outgoing, DjEffectType.FLANGER) }
-            TransitionFlavor.BACKSPIN -> { controller.triggerBackspin(outgoing) }
-            TransitionFlavor.DROP_SWAP -> { if (DjEffectType.REVERB !in deck(incoming).activeEffects) controller.toggleEffect(incoming, DjEffectType.REVERB) }
+            TransitionFlavor.ECHO_OUT -> { if (DjEffectType.DELAY !in deck(outgoing).activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.DELAY) } }
+            TransitionFlavor.FILTER_SWEEP -> { if (DjEffectType.FLANGER !in deck(outgoing).activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.FLANGER) } }
+            TransitionFlavor.BACKSPIN -> { ai { controller.triggerBackspin(outgoing) } }
+            TransitionFlavor.DROP_SWAP -> { if (DjEffectType.REVERB !in deck(incoming).activeEffects) ai { controller.toggleEffect(incoming, DjEffectType.REVERB) } }
             else -> {}
         }
     }
@@ -405,10 +421,10 @@ class DjAiEngine(
         val st = controller.state.value
         val outDeck = if (outgoing == DeckId.A) st.deckA else st.deckB
         val inDeck = if (incoming == DeckId.A) st.deckA else st.deckB
-        if (DjEffectType.DELAY in outDeck.activeEffects) controller.toggleEffect(outgoing, DjEffectType.DELAY)
-        if (DjEffectType.FLANGER in outDeck.activeEffects) controller.toggleEffect(outgoing, DjEffectType.FLANGER)
-        if (DjEffectType.REVERB in inDeck.activeEffects) controller.toggleEffect(incoming, DjEffectType.REVERB)
-        if (DjEffectType.ECHO_FREEZE in outDeck.activeEffects) controller.toggleEffect(outgoing, DjEffectType.ECHO_FREEZE)
+        if (DjEffectType.DELAY in outDeck.activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.DELAY) }
+        if (DjEffectType.FLANGER in outDeck.activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.FLANGER) }
+        if (DjEffectType.REVERB in inDeck.activeEffects) ai { controller.toggleEffect(incoming, DjEffectType.REVERB) }
+        if (DjEffectType.ECHO_FREEZE in outDeck.activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.ECHO_FREEZE) }
         controller.setFilter(outgoing, 0f)
         controller.setFilter(incoming, 0f)
     }
@@ -443,7 +459,7 @@ class DjAiEngine(
                 if (i > 0) delay((beatMs / 2).coerceAtLeast(80L))
                 // only trigger if still in autonomous/assistant with drums enabled
                 if (_ui.value.autoDrums && _ui.value.mode != DjAiMode.OFF) {
-                    controller.triggerSample(pad)
+                    ai { controller.triggerSample(pad) }
                 }
             }
         }

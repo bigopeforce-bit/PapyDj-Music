@@ -152,6 +152,11 @@ class DjRemixDeckController(
     private val _state = MutableStateFlow(DjConsoleState())
     val state: StateFlow<DjConsoleState> = _state.asStateFlow()
 
+    @kotlin.jvm.Volatile var aiDriving: Boolean = false
+    fun notifyUserAction(action: String) {
+        if (!aiDriving) aiEngine.onUserConsoleAction(action)
+    }
+
     val aiEngine: com.nexamusic.music.playback.dj.ai.DjAiEngine =
         com.nexamusic.music.playback.dj.ai.DjAiEngine(context, scope, this).also { it.startObserving() }
 
@@ -199,8 +204,9 @@ class DjRemixDeckController(
     }
 
     fun setCrossfaderCurve(curve: CrossfaderCurve) {
+        notifyUserAction("crossfader curve")
         _state.update { it.copy(crossfaderCurve = curve) }
-        setCrossfader(_state.value.crossfader)
+        setCrossfader(_state.value.crossfader, fromUser = false)
     }
 
     fun toggleSplitCue(forceOff: Boolean = false) {
@@ -213,6 +219,7 @@ class DjRemixDeckController(
     }
 
     fun triggerSample(pad: DjSamplePad) {
+        notifyUserAction("sampler ${pad.label}")
         samplerSynth.trigger(pad)
     }
 
@@ -268,6 +275,7 @@ class DjRemixDeckController(
         }
 
     fun togglePlayPause(deckId: DeckId) {
+        notifyUserAction("play/pause Deck ${deckId.name}")
         val player = getOrCreatePlayer(deckId)
         if (deckId == DeckId.B && player.mediaItemCount == 0) {
             ensureStandbyHasNextTrack()
@@ -370,6 +378,7 @@ class DjRemixDeckController(
     }
 
     fun loadQueueIndexToDeck(queueIndex: Int, deckId: DeckId) {
+        notifyUserAction("load track to Deck ${deckId.name}")
         val primary = primaryPlayer()
         if (queueIndex !in 0 until primary.mediaItemCount) return
         val item = primary.getMediaItemAt(queueIndex)
@@ -382,6 +391,7 @@ class DjRemixDeckController(
     }
 
     fun loadNextFromQueue(deckId: DeckId) {
+        notifyUserAction("load next to Deck ${deckId.name}")
         val primary = primaryPlayer()
         if (primary.mediaItemCount == 0) return
         val currentDeckMediaId = _state.value.deck(deckId).mediaId
@@ -424,7 +434,8 @@ class DjRemixDeckController(
         djEngine.onTrackChanged(player, item.mediaId)
     }
 
-    fun setCrossfader(value: Float) {
+    fun setCrossfader(value: Float, fromUser: Boolean = true) {
+        if (fromUser && !aiDriving) notifyUserAction("crossfader moved")
         val clamped = value.coerceIn(-1f, 1f)
         crossfaderEngaged = true
         val t = ((clamped + 1f) * 0.5f).coerceIn(0f, 1f)
@@ -607,6 +618,7 @@ class DjRemixDeckController(
     }
 
     fun toggleEffect(deckId: DeckId, effect: DjEffectType) {
+        notifyUserAction("FX ${effect.name} on Deck ${deckId.name}")
         val player = getOrCreatePlayer(deckId)
         val deck = _state.value.deck(deckId)
         val current = deck.activeEffects
@@ -764,6 +776,7 @@ class DjRemixDeckController(
     }
 
     fun toggleRecording(): Boolean {
+        notifyUserAction("record toggle")
         return if (mixRecorder.isRecording.value) {
             mixRecorder.stopRecording()
             refreshMixHistory()
