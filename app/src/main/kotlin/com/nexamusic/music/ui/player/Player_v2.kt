@@ -30,6 +30,7 @@ import android.os.Looper
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
@@ -867,23 +868,24 @@ private fun PlayerV2Content(
                         modifier = Modifier
                             .padding(top = 6.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(adaptivePrimary.copy(alpha = if (remixConsoleEnabled) 0.14f else 0.08f))
+                            .background(com.nexamusic.music.ui.theme.AppleTokens.DarkGold.copy(alpha = if (remixConsoleEnabled) 0.45f else 0.20f))
+                            .border(1.dp, com.nexamusic.music.ui.theme.AppleTokens.AccentGold.copy(alpha = if (remixConsoleEnabled) 0.85f else 0.35f), androidx.compose.foundation.shape.CircleShape)
                             .clickable {
                                 state.collapseSoft()
                                 navController.navigate("dj_console")
                             }
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
                     ) {
                         SymbolIcon(
                             symbol = sf("slider.horizontal.3"),
                             contentDescription = "DJ Console",
                             size = 13.dp,
-                            tint = if (remixConsoleEnabled) adaptivePrimary else adaptiveSecondary,
+                            tint = com.nexamusic.music.ui.theme.AppleTokens.AccentGold,
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = if (remixConsoleEnabled) "DJ Console" else "DJ Console · Off",
-                            color = if (remixConsoleEnabled) adaptivePrimary else adaptiveSecondary,
+                            color = com.nexamusic.music.ui.theme.AppleTokens.ChampagneGold,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
