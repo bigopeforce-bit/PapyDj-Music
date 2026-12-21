@@ -309,6 +309,9 @@ fun DjConsoleScreen(
                 if (ai.lastAction.isNotBlank()) {
                     Text("Last: ${ai.lastAction}", fontSize = 10.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (ai.history.isNotEmpty()) {
+                    Text("AI log: ${ai.history.take(3).joinToString(" · ")}", fontSize = 9.sp, color = IosTheme.colors.tertiaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

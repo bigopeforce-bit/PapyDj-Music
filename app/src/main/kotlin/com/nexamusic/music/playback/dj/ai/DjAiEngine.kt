@@ -119,6 +119,7 @@ class DjAiEngine(
             pendingTransition = null
             loopJob?.cancel(); loopJob = null
             _ui.update { it.copy(mode = DjAiMode.ASSISTANT, running = false, status = "Manual control", activity = "Manual override: $action", lastAction = "Took over after $action", plannedTransitionSec = null) }
+            logDecision("Manual override: $action")
             persist()
             ensureLoop()
         }
@@ -176,6 +177,7 @@ class DjAiEngine(
             }
             ai { controller.setEq(standby.id, 0f, 0f, -2f) } // slight HF rolloff before entry
             _ui.update { it.copy(nextTrackTitle = next.title, nextTrackArtist = next.artist, lastAction = "Prepared ${next.title} on Deck ${standby.id.name}", activity = "Next track ready on Deck ${standby.id.name}") }
+            logDecision("Prepared ${next.title} on Deck ${standby.id.name}")
         } else {
             // fallback: let controller pick next from queue order
             ai { controller.loadNextFromQueue(standby.id) }
@@ -350,6 +352,7 @@ class DjAiEngine(
         val dur = plannedDurationMs(_ui.value, flavor)
         pendingTransition = PendingTransition(from, to, System.currentTimeMillis(), dur, flavor)
         _ui.update { it.copy(activity = "Performing transition ${from.name}→${to.name} (${flavor.label})", lastAction = "Transition: ${flavor.label}", plannedTransitionSec = 0, status = "Autonomous DJ active") }
+        logDecision("Transition ${from.name}→${to.name}: ${flavor.label}")
         if (_ui.value.autoEffects) applyTransitionFxStart(to, from, flavor)
     }
 
@@ -399,6 +402,7 @@ class DjAiEngine(
         lastTransitionAtMs = System.currentTimeMillis()
         pendingTransition = null
         _ui.update { it.copy(activity = "Mix complete on Deck ${tr.to.name}. Preparing next track...", lastAction = "Completed ${tr.flavor.label}") }
+        logDecision("Mix complete on Deck ${tr.to.name}")
         val fresh = controller.state.value
         val (active, standby) = activeStandby(fresh)
         maybePrepStandby(fresh, active, standby, force = true)
@@ -453,6 +457,7 @@ class DjAiEngine(
         }
         lastDrumAtMs = now
         _ui.update { it.copy(activity = "Performing drum fill (${uiState.personality.label})", lastAction = "Drum fill: ${pattern.joinToString { it.label }}") }
+        logDecision("Drum fill (${uiState.personality.label})")
         scope.launch {
             if (delayToBeat > 0) delay(delayToBeat)
             pattern.forEachIndexed { i, pad ->
@@ -696,5 +701,9 @@ class DjAiEngine(
             autoEffects = prefs.getBoolean("autoEffects", true),
             status = if (mode == DjAiMode.OFF) "AI DJ idle" else "AI DJ ready",
         )
+    }
+
+    private fun logDecision(message: String) {
+        _ui.update { it.copy(history = (listOf(message) + it.history).take(8)) }
     }
 }
