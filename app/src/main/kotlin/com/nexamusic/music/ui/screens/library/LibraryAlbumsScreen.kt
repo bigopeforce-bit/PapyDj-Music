@@ -293,6 +293,7 @@ fun LibraryAlbumsScreen(
                                 EmptyPlaceholder(
                                     icon = R.drawable.album,
                                     text = stringResource(R.string.library_album_empty),
+                                    hint = "Albums from your library and device music will show up here.",
                                     modifier = Modifier.animateItem()
                                 )
                             }
@@ -376,6 +377,7 @@ fun LibraryAlbumsScreen(
                                 EmptyPlaceholder(
                                     icon = R.drawable.album,
                                     text = stringResource(R.string.library_album_empty),
+                                    hint = "Albums from your library and device music will show up here.",
                                     modifier = Modifier.animateItem()
                                 )
                             }

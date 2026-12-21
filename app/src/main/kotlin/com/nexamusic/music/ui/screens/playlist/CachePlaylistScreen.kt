@@ -314,6 +314,7 @@ fun CachePlaylistScreen(
                         EmptyPlaceholder(
                             icon = R.drawable.music_note,
                             text = stringResource(R.string.playlist_is_empty),
+                            hint = "Songs you play will be cached here for faster playback.",
                             modifier = Modifier.padding(top = 100.dp)
                         )
                     }

@@ -360,6 +360,7 @@ fun LocalSearchScreen(
                     EmptyPlaceholder(
                         icon = R.drawable.search,
                         text = stringResource(R.string.no_results_found),
+                        hint = "Try a different name, artist, or check Online search.",
                         modifier = Modifier.padding(top = 100.dp)
                     )
                 }

@@ -358,6 +358,7 @@ fun TopPlaylistScreen(
                             EmptyPlaceholder(
                                 icon = R.drawable.music_note,
                                 text = stringResource(R.string.playlist_is_empty),
+                                hint = "Play some music and your top songs will show up here.",
                                 modifier = Modifier.padding(top = 100.dp)
                             )
                         }

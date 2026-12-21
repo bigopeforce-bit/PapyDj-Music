@@ -274,6 +274,7 @@ fun LibraryArtistsScreen(
                                 EmptyPlaceholder(
                                     icon = R.drawable.artist,
                                     text = stringResource(R.string.library_artist_empty),
+                                    hint = "Follow or play artists and they’ll appear here.",
                                     modifier = Modifier.animateItem()
                                 )
                             }
@@ -334,6 +335,7 @@ fun LibraryArtistsScreen(
                                 EmptyPlaceholder(
                                     icon = R.drawable.artist,
                                     text = stringResource(R.string.library_artist_empty),
+                                    hint = "Follow or play artists and they’ll appear here.",
                                     modifier = Modifier.animateItem()
                                 )
                             }

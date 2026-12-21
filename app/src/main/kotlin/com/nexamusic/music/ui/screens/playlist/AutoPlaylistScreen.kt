@@ -374,9 +374,16 @@ fun AutoPlaylistScreen(
                             }
                         } else {
                             item(key = "empty_placeholder") {
+                                val hint = when (playlist) {
+                                    "liked" -> "Songs you like will appear here. Tap the heart on any song to save it."
+                                    "downloaded" -> "Downloaded songs will appear here. Download a song to listen offline."
+                                    "uploaded" -> "Uploaded songs will appear here when your account has uploads."
+                                    else -> "Play or add songs to start building this playlist."
+                                }
                                 EmptyPlaceholder(
                                     icon = iconRes,
                                     text = stringResource(R.string.playlist_is_empty),
+                                    hint = hint,
                                     modifier = Modifier.padding(top = 100.dp),
                                 )
                             }

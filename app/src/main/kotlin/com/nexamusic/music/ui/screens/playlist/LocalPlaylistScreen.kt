@@ -693,8 +693,12 @@ fun LocalPlaylistScreen(
                     }
                 if (playlist.songCount == 0 && playlist.playlist.remoteSongCount == 0) {
                     item(key = "empty_playlist_message") {
-                        Text(stringResource(R.string.playlist_is_empty), color = onTint.copy(alpha = .48f),
-                            modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
+                        EmptyPlaceholder(
+                            icon = R.drawable.queue_music,
+                            text = stringResource(R.string.playlist_is_empty),
+                            hint = "Add songs from search, a song menu, or the AI DJ console to build this playlist.",
+                            modifier = Modifier.padding(top = 60.dp),
+                        )
                     }
                 } else {
                     item(key = "controls_row") {

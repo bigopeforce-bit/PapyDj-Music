@@ -406,6 +406,12 @@ fun OnlinePlaylistScreen(
                                 stringResource(if (error != null) R.string.playlist_load_failed else R.string.playlist_is_empty),
                                 color = AppTheme.colorScheme.onBackground,
                             )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = if (error != null) "Check your connection and try again." else "This playlist has no songs yet.",
+                                style = AppTheme.typography.bodyMedium,
+                                color = AppTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                            )
                             if (error != null) TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.retry)) }
                         }
                     }

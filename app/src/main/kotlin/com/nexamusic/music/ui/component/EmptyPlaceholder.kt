@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import com.nexamusic.music.ui.ios.compat.AppTheme
 import com.nexamusic.music.ui.ios.compat.Text
+import com.nexamusic.music.ui.ios.compat.TextButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
@@ -36,6 +37,9 @@ fun EmptyPlaceholder(
     @DrawableRes icon: Int,
     text: String,
     modifier: Modifier = Modifier,
+    hint: String? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
@@ -63,6 +67,20 @@ fun EmptyPlaceholder(
             text = text,
             style = AppTheme.typography.bodyLarge,
         )
+        if (!hint.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = hint,
+                style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+            )
+        }
+        if (!actionLabel.isNullOrBlank() && onAction != null) {
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onAction) {
+                Text(text = actionLabel)
+            }
+        }
     }
     }
 }

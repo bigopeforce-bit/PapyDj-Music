@@ -388,6 +388,7 @@ fun OnlineSearchResult(
                                     EmptyPlaceholder(
                                         icon = R.drawable.search,
                                         text = stringResource(R.string.no_results_found),
+                                        hint = "Try a different search or check your connection.",
                                         modifier = Modifier.padding(top = 100.dp)
                                     )
                                 }
@@ -419,6 +420,7 @@ fun OnlineSearchResult(
                                     EmptyPlaceholder(
                                         icon = R.drawable.search,
                                         text = stringResource(R.string.no_results_found),
+                                        hint = "Try a different search or check your connection.",
                                         modifier = Modifier.padding(top = 100.dp)
                                     )
                                 }
