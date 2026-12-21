@@ -297,6 +297,7 @@ class DjRemixDeckController(
     }
 
     fun seekBy(deckId: DeckId, deltaMs: Long) {
+        notifyUserAction("seek Deck ${deckId.name}")
         val player = playerFor(deckId) ?: return
         val dur = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
         val target = (player.currentPosition + deltaMs).coerceIn(0L, dur)
@@ -305,6 +306,7 @@ class DjRemixDeckController(
     }
 
     fun beatJump(deckId: DeckId, beats: Float) {
+        notifyUserAction("beat jump Deck ${deckId.name}")
         val deck = _state.value.deck(deckId)
         val effBpm = (deck.bpm.takeIf { it > 20f } ?: 120f) * deck.tempoRatio
         val deltaMs = ((60_000.0 / effBpm) * beats).roundToLong()
@@ -312,6 +314,7 @@ class DjRemixDeckController(
     }
 
     fun nudgeDeck(deckId: DeckId, bendDelta: Float) {
+        notifyUserAction("nudge Deck ${deckId.name}")
         val player = playerFor(deckId) ?: return
         val base = _state.value.deck(deckId)
         if (abs(bendDelta) < 0.002f) {
@@ -323,6 +326,7 @@ class DjRemixDeckController(
     }
 
     fun triggerBackspin(deckId: DeckId) {
+        notifyUserAction("backspin Deck ${deckId.name}")
         val player = playerFor(deckId) ?: return
         val base = _state.value.deck(deckId)
         val startPos = player.currentPosition
@@ -342,10 +346,12 @@ class DjRemixDeckController(
     }
 
     fun toggleSlipMode(deckId: DeckId) {
+        notifyUserAction("slip mode Deck ${deckId.name}")
         updateDeckState(deckId) { it.copy(slipMode = !it.slipMode) }
     }
 
     fun toggleKeyLock(deckId: DeckId) {
+        notifyUserAction("key lock Deck ${deckId.name}")
         val next = !_state.value.deck(deckId).keyLock
         updateDeckState(deckId) { it.copy(keyLock = next) }
         val ratio = _state.value.deck(deckId).tempoRatio
@@ -353,6 +359,7 @@ class DjRemixDeckController(
     }
 
     fun seekToFraction(deckId: DeckId, fraction: Float) {
+        notifyUserAction("seek Deck ${deckId.name}")
         val player = playerFor(deckId) ?: return
         val dur = player.duration.takeIf { it > 0 } ?: return
         val rawMs = (dur * fraction.coerceIn(0f, 1f)).toLong()
@@ -497,6 +504,7 @@ class DjRemixDeckController(
     }
 
     fun setTempo(deckId: DeckId, ratio: Float) {
+        notifyUserAction("tempo Deck ${deckId.name}")
         val clamped = ratio.coerceIn(0.85f, 1.15f)
         val keyLock = _state.value.deck(deckId).keyLock
         playerFor(deckId)?.let { applyPlaybackParams(it, clamped, keyLock) }
@@ -506,6 +514,7 @@ class DjRemixDeckController(
 
     /** Phase-locked Beat Sync: matches BPM tempo AND aligns beat phase modulo 1 beat. */
     fun syncBpm(deckId: DeckId) {
+        notifyUserAction("sync BPM Deck ${deckId.name}")
         val otherId = if (deckId == DeckId.A) DeckId.B else DeckId.A
         val myState = _state.value.deck(deckId)
         val otherState = _state.value.deck(otherId)
@@ -529,6 +538,7 @@ class DjRemixDeckController(
     }
 
     fun setEq(deckId: DeckId, lowDb: Float, midDb: Float, highDb: Float) {
+        notifyUserAction("EQ Deck ${deckId.name}")
         val l = lowDb.coerceIn(-12f, 6f)
         val m = midDb.coerceIn(-12f, 6f)
         val h = highDb.coerceIn(-12f, 6f)
@@ -539,6 +549,7 @@ class DjRemixDeckController(
     }
 
     fun toggleEqKill(deckId: DeckId, band: Int) {
+        notifyUserAction("EQ kill Deck ${deckId.name}")
         updateDeckState(deckId) { d ->
             when (band) {
                 0 -> d.copy(eqKillLow = !d.eqKillLow)
@@ -568,6 +579,7 @@ class DjRemixDeckController(
     }
 
     fun setVocalSuppression(deckId: DeckId, amount: Float) {
+        notifyUserAction("vocal suppression Deck ${deckId.name}")
         val clamped = amount.coerceIn(0f, 1f)
         updateDeckState(deckId) { it.copy(vocalSuppression = clamped) }
         val player = getOrCreatePlayer(deckId)
@@ -575,11 +587,13 @@ class DjRemixDeckController(
     }
 
     fun toggleInstrumental(deckId: DeckId) {
+        notifyUserAction("instrumental Deck ${deckId.name}")
         val current = _state.value.deck(deckId).vocalSuppression
         setVocalSuppression(deckId, if (current > 0.5f) 0f else 0.92f)
     }
 
     fun setFilter(deckId: DeckId, position: Float) {
+        notifyUserAction("filter Deck ${deckId.name}")
         val pos = position.coerceIn(-1f, 1f)
         updateDeckState(deckId) { it.copy(filterPosition = pos) }
         val player = getOrCreatePlayer(deckId)
@@ -613,6 +627,7 @@ class DjRemixDeckController(
     }
 
     fun setFxDepth(deckId: DeckId, depth: Float) {
+        notifyUserAction("FX depth Deck ${deckId.name}")
         val clamped = depth.coerceIn(0.15f, 1.0f)
         updateDeckState(deckId) { it.copy(fxDepth = clamped) }
         val player = playerFor(deckId) ?: return
@@ -725,6 +740,7 @@ class DjRemixDeckController(
     }
 
     fun toggleLoop(deckId: DeckId, beats: Float) {
+        notifyUserAction("loop Deck ${deckId.name}")
         val currentDeck = _state.value.deck(deckId)
         if (currentDeck.loopActive && abs(currentDeck.loopBeats - beats) < 0.01f) {
             exitLoop(deckId)
@@ -747,10 +763,12 @@ class DjRemixDeckController(
     }
 
     fun exitLoop(deckId: DeckId) {
+        notifyUserAction("exit loop Deck ${deckId.name}")
         updateDeckState(deckId) { it.copy(loopActive = false) }
     }
 
     fun triggerOrSetHotCue(deckId: DeckId, slot: Int) {
+        notifyUserAction("hot cue Deck ${deckId.name}")
         if (slot !in 0..7) return
         val player = getOrCreatePlayer(deckId)
         val mediaId = player.currentMediaItem?.mediaId ?: return
@@ -781,6 +799,7 @@ class DjRemixDeckController(
     }
 
     fun clearHotCue(deckId: DeckId, slot: Int) {
+        notifyUserAction("clear cue Deck ${deckId.name}")
         if (slot !in 0..7) return
         val mediaId = _state.value.deck(deckId).mediaId ?: return
         val list = hotCuesFor(mediaId)
