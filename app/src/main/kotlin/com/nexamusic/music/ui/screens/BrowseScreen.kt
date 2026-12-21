@@ -184,7 +184,10 @@ else -> {
                              TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.retry)) }
                          }
                      } else {
-                         Text(stringResource(R.string.no_results_found))
+                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                             Text(stringResource(R.string.no_results_found))
+                             Text("Check back later or try another category.")
+                         }
                      }
                  }
              }

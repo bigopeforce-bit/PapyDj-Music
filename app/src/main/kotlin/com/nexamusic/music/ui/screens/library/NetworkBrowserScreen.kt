@@ -7,6 +7,7 @@ package com.nexamusic.music.ui.screens.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -72,7 +73,10 @@ fun NetworkBrowserScreen(
                     when {
                         listing.loading -> CircularProgressIndicator()
                         listing.failed -> Text(stringResource(R.string.network_storage_err_connection), color = AppTheme.colorScheme.error)
-                        else -> Text(stringResource(R.string.no_results_found), color = AppTheme.colorScheme.onSurfaceVariant)
+                        else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.no_results_found), color = AppTheme.colorScheme.onSurfaceVariant)
+                            Text("Check the shared folder or try refreshing.", color = AppTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

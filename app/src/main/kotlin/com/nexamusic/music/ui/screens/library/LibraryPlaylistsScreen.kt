@@ -78,6 +78,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.music.innertube.utils.parseCookieString
 import com.nexamusic.music.LocalPlayerAwareWindowInsets
 import com.nexamusic.music.R
+import com.nexamusic.music.ui.component.EmptyPlaceholder
 import com.nexamusic.music.ui.menu.PlaylistMenu
 import com.nexamusic.music.constants.CONTENT_TYPE_HEADER
 import com.nexamusic.music.constants.CONTENT_TYPE_PLAYLIST
@@ -513,6 +514,12 @@ fun LibraryPlaylistsScreen(
                     playlists.let { playlists ->
                         if (playlists.isEmpty()) {
                             item(key = "empty_placeholder") {
+                                EmptyPlaceholder(
+                                    icon = R.drawable.queue_music,
+                                    text = stringResource(R.string.library_playlist_empty),
+                                    hint = "Create a playlist with +, or use the AI DJ Mix to start one automatically.",
+                                    modifier = Modifier.padding(top = 32.dp),
+                                )
                             }
                         }
 
@@ -736,6 +743,12 @@ fun LibraryPlaylistsScreen(
                     playlists.let { playlists ->
                         if (playlists.isEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
+                                EmptyPlaceholder(
+                                    icon = R.drawable.queue_music,
+                                    text = stringResource(R.string.library_playlist_empty),
+                                    hint = "Create a playlist with +, or use the AI DJ Mix to start one automatically.",
+                                    modifier = Modifier.padding(top = 32.dp),
+                                )
                             }
                         }
 

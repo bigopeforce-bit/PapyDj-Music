@@ -325,6 +325,7 @@ fun CachePlaylistScreen(
                         EmptyPlaceholder(
                             icon = R.drawable.search,
                             text = stringResource(R.string.no_results_found),
+                            hint = "Try a different title or artist.",
                             modifier = Modifier.padding(top = 100.dp)
                         )
                     }

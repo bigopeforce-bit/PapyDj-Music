@@ -181,7 +181,10 @@ fun YouTubeBrowseScreen(
                             Text(stringResource(R.string.home_category_load_failed), color = IosTheme.colors.label)
                             TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.retry)) }
                         }
-                        else -> Text(stringResource(R.string.no_results_found), color = IosTheme.colors.secondaryLabel)
+                        else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.no_results_found), color = IosTheme.colors.secondaryLabel)
+                            Text("Try another category or check back later.", color = IosTheme.colors.secondaryLabel)
+                        }
                     }
                 }
             }
