@@ -297,8 +297,9 @@ fun DjConsoleScreen(
                     onValueChange = { controller.aiEngine.setEffectsIntensity(it) },
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SnapPill("PREP NEXT", false, IosTheme.colors.systemCyan, Modifier.weight(1f)) { controller.aiEngine.prepareSuggestedNext() }
                     SnapPill("MIX NOW", false, AppleTokens.AccentRed, Modifier.weight(1f)) { controller.aiEngine.triggerTransitionNow() }
-                    SnapPill("TAKE CONTROL", true, IosTheme.colors.systemOrange, Modifier.weight(1f)) { controller.aiEngine.takeManualControl() }
+                    SnapPill("APPLY", true, IosTheme.colors.systemGreen, Modifier.weight(1f)) { controller.aiEngine.applySuggestion() }
                 }
                 if (ai.nextTrackTitle != null) {
                     Text("Next: ${ai.nextTrackTitle}${ai.nextTrackArtist?.let { " • $it" } ?: ""}", fontSize = 11.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)

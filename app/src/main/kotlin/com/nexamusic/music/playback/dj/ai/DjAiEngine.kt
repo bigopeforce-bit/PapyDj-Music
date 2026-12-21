@@ -212,6 +212,24 @@ class DjAiEngine(
         beginTransition(active.id, standby.id, flavor, st)
     }
 
+    fun prepareSuggestedNext() {
+        prepareNext(controller.state.value)
+    }
+
+    fun applySuggestion() {
+        val st = controller.state.value
+        val (active, standby) = activeStandby(st)
+        if (standby.mediaId == null) {
+            prepareSuggestedNext()
+            return
+        }
+        if (active.isPlaying) {
+            triggerTransitionNow(st)
+        } else {
+            ai { controller.togglePlayPause(active.id) }
+        }
+    }
+
     private fun ensureLoop() {
         if (loopJob != null) return
         loopJob = scope.launch {
