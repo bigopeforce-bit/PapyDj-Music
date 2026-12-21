@@ -157,8 +157,9 @@ class DjAiEngine(
             "calm" in p || "less energy" in p -> setEnergyTarget((_ui.value.energyTarget - 0.15f).coerceAtLeast(0.2f))
             "transition" in p || "mix now" in p -> triggerTransitionNow(st)
             "prepare" in p || "next" in p -> prepareNext(st)
+            "drum off" in p -> { setAutoDrums(false); _ui.update { it.copy(lastAction = "Auto drums disabled") }; persist() }
             "drum" in p -> { setAutoDrums(true); _ui.update { it.copy(lastAction = "Auto drums enabled") }; persist() }
-            "fx off" in p || "effects off" in p -> { setAutoEffects(false); _ui.update { it.copy(lastAction = "Auto FX disabled") } }
+            "fx off" in p || "effects off" in p -> { setAutoEffects(false); _ui.update { it.copy(lastAction = "Auto FX disabled") }; persist() }
             "fx" in p || "effect" in p -> { setAutoEffects(true); _ui.update { it.copy(lastAction = "Auto FX enabled") }; persist() }
         }
     }
@@ -266,11 +267,30 @@ class DjAiEngine(
             if (st.queueTracks.isNotEmpty()) {
                 val first = st.queueTracks.first()
                 _ui.update { it.copy(activity = "Selecting opening track: ${first.title}") }
-                controller.loadQueueIndexToDeck(first.index, DeckId.A)
+                ai { controller.loadQueueIndexToDeck(first.index, DeckId.A) }
                 rememberTrack(first.mediaId)
+                ai { controller.setCrossfader(-1f) }
                 _ui.update { it.copy(activity = "Loaded opening track on Deck A") }
             } else {
                 _ui.update { it.copy(status = "Autonomous DJ active", activity = "No tracks in queue to play") }
+            }
+            return
+        }
+        // Recover if a deck ended (autonomous only; manual pause would have triggered override).
+        val endedActive = active.mediaId != null && !active.isPlaying && active.durationMs > 0L && active.positionMs >= active.durationMs - 1500L
+        if (endedActive) {
+            _ui.update { it.copy(activity = "Track ended on Deck ${active.id.name}, recovering...") }
+            if (standby.mediaId != null) {
+                if (!standby.isPlaying) ai { controller.togglePlayPause(standby.id) }
+                ai { controller.setCrossfader(if (standby.id == DeckId.A) -1f else 1f) }
+                logDecision("Recovered: continued on Deck ${standby.id.name}")
+                maybePrepStandby(controller.state.value, standby, active, force = true)
+            } else {
+                prepareNext(st)
+                val fresh = controller.state.value
+                val (a2, s2) = activeStandby(fresh)
+                if (s2.mediaId != null && !s2.isPlaying) ai { controller.togglePlayPause(s2.id) }
+                logDecision("Recovered: loaded next track")
             }
             return
         }
