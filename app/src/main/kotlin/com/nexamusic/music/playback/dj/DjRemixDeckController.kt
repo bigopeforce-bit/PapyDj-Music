@@ -434,6 +434,20 @@ class DjRemixDeckController(
         djEngine.onTrackChanged(player, item.mediaId)
     }
 
+    fun suggestedMixOutMs(deckId: DeckId): Long? {
+        val mediaId = _state.value.deck(deckId).mediaId ?: return null
+        val smart = smartAnalysisFor(mediaId) ?: return null
+        val outSec = smart.mixOutTime.takeIf { it > 0.0 } ?: return null
+        return (outSec * 1000.0).toLong()
+    }
+
+    fun suggestedMixInMs(deckId: DeckId): Long? {
+        val mediaId = _state.value.deck(deckId).mediaId ?: return null
+        val smart = smartAnalysisFor(mediaId) ?: return null
+        val inSec = smart.mixInTime.takeIf { it > 0.0 } ?: return null
+        return (inSec * 1000.0).toLong()
+    }
+
     fun setCrossfader(value: Float, fromUser: Boolean = true) {
         if (fromUser && !aiDriving) notifyUserAction("crossfader moved")
         val clamped = value.coerceIn(-1f, 1f)

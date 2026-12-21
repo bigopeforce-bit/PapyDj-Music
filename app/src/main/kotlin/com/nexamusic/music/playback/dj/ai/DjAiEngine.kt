@@ -342,12 +342,17 @@ class DjAiEngine(
         val toDeck = if (to == DeckId.A) st.deckA else st.deckB
         val fromDeck = if (from == DeckId.A) st.deckA else st.deckB
         if (toDeck.mediaId == null) return
+        // If incoming track is at start, seek to suggested mix-in (real analysis) for a cleaner entry.
+        val mixIn = controller.suggestedMixInMs(to)
+        if (mixIn != null && toDeck.positionMs < 3000L && toDeck.durationMs > 0L) {
+            ai { controller.seekToFraction(to, (mixIn.toFloat() / toDeck.durationMs.toFloat()).coerceIn(0f, 0.95f)) }
+        }
         if (!toDeck.isPlaying) ai { controller.togglePlayPause(to) }
         if (fromDeck.bpm > 0f && toDeck.bpm > 0f) {
             _ui.update { it.copy(activity = "Beatmatching decks (${fromDeck.bpm.roundToInt()} → ${toDeck.bpm.roundToInt()} BPM)") }
             ai { controller.syncBpm(to) }
         }
-        ai { ai { controller.setCrossfaderCurve(CrossfaderCurve.EQUAL_POWER) } }
+        ai { controller.setCrossfaderCurve(CrossfaderCurve.EQUAL_POWER) }
         if (from == DeckId.A) ai { controller.setCrossfader(-1f) } else ai { controller.setCrossfader(1f) }
         val dur = plannedDurationMs(_ui.value, flavor)
         pendingTransition = PendingTransition(from, to, System.currentTimeMillis(), dur, flavor)
@@ -598,11 +603,13 @@ class DjAiEngine(
     private fun computeMixPointMs(active: DeckUiState, transitionDurMs: Long, uiState: DjAiUiState): Long {
         val dur = active.durationMs
         if (dur <= 0L) return 0L
+        // Prefer analyzed mix-out point when available (real track analysis), then align to phrase.
+        val suggestedOut = controller.suggestedMixOutMs(active.id)?.takeIf { it in (dur / 4)..(dur - 3000L) }
         val bpm = active.bpm
         val anchor = active.anchorBeatMs.toLong()
         if (bpm <= 0f) {
-            // no grid: start so transition ends ~8s before track end
-            return (dur - transitionDurMs - 8000L).coerceAtLeast(dur / 2)
+            val base = suggestedOut ?: (dur - transitionDurMs - 8000L)
+            return base.coerceAtLeast(dur / 2).coerceAtMost((dur - transitionDurMs - 1500L).coerceAtLeast(dur / 2))
         }
         val beatMs = 60_000.0 / bpm
         val bars = when {
@@ -611,7 +618,7 @@ class DjAiEngine(
             else -> 16
         }
         val phraseMs = beatMs * 4.0 * bars
-        val desiredStart = (dur - transitionDurMs - 6000L).coerceAtLeast((dur * 0.55f).toLong())
+        val desiredStart = (suggestedOut ?: (dur - transitionDurMs - 6000L)).coerceAtLeast((dur * 0.55f).toLong())
         // quantize desiredStart to phrase boundary relative to anchor
         val phrasesFromAnchor = ((desiredStart - anchor) / phraseMs).roundToLong()
         var candidate = anchor + (phrasesFromAnchor * phraseMs).toLong()
