@@ -349,8 +349,17 @@ fun AppleMiniPlayer(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
+                        .background(
+                            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                                listOf(
+                                    com.nexamusic.music.ui.theme.AppleTokens.AccentGold,
+                                    com.nexamusic.music.ui.theme.AppleTokens.MetallicGold,
+                                )
+                            )
+                        )
+                        .border(1.dp, com.nexamusic.music.ui.theme.AppleTokens.ChampagneGold.copy(alpha = 0.8f), CircleShape)
                         .clickable {
                             if (isListenTogetherGuest) {
                                 playerConnection.toggleMute()
@@ -377,7 +386,7 @@ fun AppleMiniPlayer(
                             playbackState == Player.STATE_ENDED -> sf("SFArrowCounterclockwise")
                             effectiveIsPlaying -> sf("SFPauseFill")
                             else -> sf("SFPlayFill")
-                        }, contentDescription = null, size = 17.dp, tint = onSurfaceColor)
+                        }, contentDescription = null, size = 16.dp, tint = Color.Black)
                 }
 
                 Spacer(modifier = Modifier.width(4.dp))

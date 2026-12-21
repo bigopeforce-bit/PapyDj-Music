@@ -274,6 +274,43 @@ fun AppFloatingSideBar(
             }
         }
 
+        if (!collapsed) {
+            Row(
+                modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 4.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(com.nexamusic.music.ui.theme.AppleTokens.DarkGold.copy(alpha = 0.35f), CircleShape)
+                        .border(1.dp, com.nexamusic.music.ui.theme.AppleTokens.AccentGold.copy(alpha = 0.7f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "♛",
+                        color = com.nexamusic.music.ui.theme.AppleTokens.AccentGold,
+                        style = SfStyle(18.sp, 20.sp, FontWeight.Bold),
+                    )
+                }
+                Column {
+                    Text(
+                        text = "PAPYDJ MUSIC",
+                        color = com.nexamusic.music.ui.theme.AppleTokens.AccentGold,
+                        style = SfStyle(15.sp, 18.sp, FontWeight.Black, 0.8.sp),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "PLAY • MIX • ENJOY",
+                        color = panelChrome.copy(alpha = 0.65f),
+                        style = SfStyle(9.sp, 12.sp, FontWeight.Medium, 1.2.sp),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
         // Pinned above the scroll area: the primary tabs stay reachable however
         // far the library list below them is scrolled.
         SideNavTabs(
