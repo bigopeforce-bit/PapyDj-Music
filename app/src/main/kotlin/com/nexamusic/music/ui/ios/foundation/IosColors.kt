@@ -144,14 +144,14 @@ fun darkIosColors(accent: Color = Color(0xFF0A84FF)): IosColors = IosColors(
     secondarySystemFill = Color(0x51787880),
     tertiarySystemFill = Color(0x3D767680),
     quaternarySystemFill = Color(0x2E767680),
-    separator = Color(0x665A5A60),
-    opaqueSeparator = Color(0xFF2A2A2E),
-    // BLACK DIAMOND: obsidian blacks with black-titanium surfaces.
-    systemBackground = Color(0xFF0A0A0C),
-    secondarySystemBackground = Color(0xFF141418),
-    tertiarySystemBackground = Color(0xFF1E1E23),
-    systemGroupedBackground = Color(0xFF070709),
-    secondarySystemGroupedBackground = Color(0xFF141418),
-    tertiarySystemGroupedBackground = Color(0xFF1E1E23),
+    separator = Color(0x66D4AF37),
+    opaqueSeparator = Color(0xFF3A2E10),
+    // Royal Gold / deep black surfaces.
+    systemBackground = Color(0xFF050505),
+    secondarySystemBackground = Color(0xFF0D0D10),
+    tertiarySystemBackground = Color(0xFF16161A),
+    systemGroupedBackground = Color(0xFF000000),
+    secondarySystemGroupedBackground = Color(0xFF0D0D10),
+    tertiarySystemGroupedBackground = Color(0xFF16161A),
     accent = accent,
 )

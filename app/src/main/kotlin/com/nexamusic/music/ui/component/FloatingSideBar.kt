@@ -14,6 +14,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -207,7 +208,7 @@ fun AppFloatingSideBar(
     val backgroundColor = when {
         useGlass -> Color.Transparent
         pureBlack -> Color.Black
-        else -> if (AppTheme.colorScheme.surface.luminance() <= 0.5f) Color(0xFF0A0A0A) else Color(0xFFF2F2F7)
+        else -> if (AppTheme.colorScheme.surface.luminance() <= 0.5f) Color(0xFF050505) else Color(0xFFF2F2F7)
     }
     // A capsule when collapsed; the fixed panel radius would look square at this width.
     val panelShape = if (collapsed) SideRowShape else SideBarShape
@@ -236,6 +237,7 @@ fun AppFloatingSideBar(
             .width(panelWidth)
             .shadow(shape = panelShape, elevation = 10.dp)
             .background(backgroundColor, panelShape)
+            .border(1.dp, com.nexamusic.music.ui.theme.AppleTokens.MetallicGold.copy(alpha = 0.35f), panelShape)
             .clip(panelShape)
             .then(panelSurface)
             .then(interactiveHighlight.modifier)
@@ -349,11 +351,11 @@ private fun SideNavTabs(
     val sideThemeDark = AppTheme.colorScheme.surface.luminance() <= 0.5f
     val sideAmbient = Color.Unspecified // plain: no artwork-driven tinting
 
-    val selectedContentColor = com.nexamusic.music.ui.ios.foundation.IosTheme.tint
+    val selectedContentColor = com.nexamusic.music.ui.theme.AppleTokens.AccentGold
     val inactiveContentColor = if (sideThemeDark) Color(0xFF8E8E93) else Color(0xFF6C6C70)
 
     val puckWash = if (appleMusicUi && sideThemeDark && puckColorIsDefault) {
-        Color(0xFF333333)
+        com.nexamusic.music.ui.theme.AppleTokens.DarkGold.copy(alpha = 0.55f)
     } else if (glassConfig.puckColor.isSpecified) {
         glassConfig.puckColor
     } else if (sideAmbient.isSpecified && !sideAmbient.isHueless()) {

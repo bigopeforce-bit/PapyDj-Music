@@ -18,14 +18,24 @@ import androidx.compose.ui.unit.sp
  * Apple Music design tokens — single source of truth for colors, shapes, motion, and contrast helpers.
  */
 object AppleTokens {
-    val AccentRed = Color(0xFFFA2D48)
-    val AccentGold = Color(0xFFD4AF5A) // champagne gold
+    // Royal Gold / RGB Neon identity (PapyDj Music)
+    val AccentRed = Color(0xFFFF2D55)
+    val AccentGold = Color(0xFFFFD700) // royal gold
+    val MetallicGold = Color(0xFFD4AF37)
+    val ChampagneGold = Color(0xFFF9E5A0)
+    val DarkGold = Color(0xFF6F4E00)
+    val NeonPurple = Color(0xFFB000FF)
+    val NeonMagenta = Color(0xFFFF00D4)
+    val ElectricBlue = Color(0xFF0066FF)
+    val NeonCyan = Color(0xFF00E5FF)
+    val NeonPink = Color(0xFFFF1493)
+    val NeonOrange = Color(0xFFFF6A00)
 
-    // Surfaces — BLACK DIAMOND obsidian / black-titanium.
-    val Bg = Color(0xFF0A0A0C)
-    val BgElevated = Color(0xFF141418)
-    val Card = Color(0xFF16161A)
-    val CardSecondary = Color(0xFF202026)
+    // Surfaces — deep black / obsidian.
+    val Bg = Color(0xFF050505)
+    val BgElevated = Color(0xFF0D0D10)
+    val Card = Color(0xFF121216)
+    val CardSecondary = Color(0xFF1A1A20)
 
     /**
      * Hairline rule derived from the current content color, so it stays visible on light and

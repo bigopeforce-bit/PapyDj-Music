@@ -152,7 +152,7 @@ fun AppleMiniPlayer(
     val backgroundColor = if (pureBlack && useDarkTheme) Color.Black else AppTheme.colorScheme.surface
     val isDynamicBackground = miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
     
-    val primaryColor = if (isDynamicBackground) Color.White else AppTheme.colorScheme.primary
+    val primaryColor = if (isDynamicBackground) Color.White else com.nexamusic.music.ui.theme.AppleTokens.AccentGold
     val outlineColor = if (isDynamicBackground) Color.White.copy(alpha = 0.5f) else AppTheme.colorScheme.outline
     val onSurfaceColor = if (isDynamicBackground) Color.White else AppTheme.colorScheme.onSurface
     val errorColor = AppTheme.colorScheme.error
@@ -235,6 +235,18 @@ fun AppleMiniPlayer(
                 .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
                 .clip(RoundedCornerShape(24.dp))
                 .background(color = backgroundColor)
+                .border(
+                    width = 1.dp,
+                    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(
+                            com.nexamusic.music.ui.theme.AppleTokens.MetallicGold.copy(alpha = 0.9f),
+                            com.nexamusic.music.ui.theme.AppleTokens.NeonPurple.copy(alpha = 0.55f),
+                            com.nexamusic.music.ui.theme.AppleTokens.NeonCyan.copy(alpha = 0.45f),
+                            com.nexamusic.music.ui.theme.AppleTokens.MetallicGold.copy(alpha = 0.9f),
+                        )
+                    ),
+                    shape = RoundedCornerShape(24.dp),
+                )
         ) {
             MiniPlayerBackgroundLayer(
                 style = miniPlayerBackground,
