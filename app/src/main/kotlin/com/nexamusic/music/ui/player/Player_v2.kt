@@ -865,33 +865,48 @@ private fun PlayerV2Content(
                 if (playerState == PlayerInternalState.COVER) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .padding(top = 6.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(com.nexamusic.music.ui.theme.AppleTokens.DarkGold.copy(alpha = if (remixConsoleEnabled) 0.45f else 0.20f))
-                            .border(1.dp, com.nexamusic.music.ui.theme.AppleTokens.AccentGold.copy(alpha = if (remixConsoleEnabled) 0.85f else 0.35f), androidx.compose.foundation.shape.CircleShape)
-                            .clickable {
-                                state.collapseSoft()
-                                navController.navigate("dj_console")
-                            }
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     ) {
-                        SymbolIcon(
-                            symbol = sf("slider.horizontal.3"),
-                            contentDescription = "DJ Console",
-                            size = 13.dp,
-                            tint = com.nexamusic.music.ui.theme.AppleTokens.AccentGold,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = if (remixConsoleEnabled) "DJ Console" else "DJ Console · Off",
-                            color = com.nexamusic.music.ui.theme.AppleTokens.ChampagneGold,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        if (showVideoSwitch) {
+                            SongVideoModeControl(watchVideo, adaptivePrimary) { selected ->
+                                if (selected && watchVideo && videoLookup is com.nexamusic.music.playback.VideoStreamLookup.Unavailable) {
+                                    mediaMetadata?.id?.let(playerConnection::requestVideoStream)
+                                }
+                                selectVideo(selected)
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(com.nexamusic.music.ui.theme.AppleTokens.DarkGold.copy(alpha = if (remixConsoleEnabled) 0.45f else 0.20f))
+                                .border(1.dp, com.nexamusic.music.ui.theme.AppleTokens.AccentGold.copy(alpha = if (remixConsoleEnabled) 0.85f else 0.35f), androidx.compose.foundation.shape.CircleShape)
+                                .clickable {
+                                    state.collapseSoft()
+                                    navController.navigate("dj_console")
+                                }
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        ) {
+                            SymbolIcon(
+                                symbol = sf("slider.horizontal.3"),
+                                contentDescription = "DJ Console",
+                                size = 13.dp,
+                                tint = com.nexamusic.music.ui.theme.AppleTokens.AccentGold,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (remixConsoleEnabled) "DJ Console" else "DJ Console · Off",
+                                color = com.nexamusic.music.ui.theme.AppleTokens.ChampagneGold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
-                }
-                if (showVideoSwitch) {
+                    if (showVideoSwitch && watchVideo && videoLookup is com.nexamusic.music.playback.VideoStreamLookup.Unavailable) {
+                        Text(stringResource(R.string.video_unavailable), color = adaptiveSecondary, fontSize = 12.sp)
+                    }
+                } else if (showVideoSwitch) {
                     SongVideoModeControl(watchVideo, adaptivePrimary) { selected ->
                         if (selected && watchVideo && videoLookup is com.nexamusic.music.playback.VideoStreamLookup.Unavailable) {
                             mediaMetadata?.id?.let(playerConnection::requestVideoStream)
