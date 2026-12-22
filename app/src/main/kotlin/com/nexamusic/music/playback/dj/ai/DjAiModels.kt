@@ -7,6 +7,8 @@ enum class DjAiMode { OFF, ASSISTANT, AUTONOMOUS }
 
 enum class DjPersonality(val label: String) {
     AFROBEATS("Afrobeats"),
+    AFRO_POP("Afro Pop"),
+    AMAPIANO("Amapiano"),
     CLUB("Club"),
     EDM("EDM"),
     HIP_HOP("Hip-Hop"),

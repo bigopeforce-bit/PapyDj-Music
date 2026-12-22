@@ -291,6 +291,20 @@ fun DjConsoleScreen(
                     SnapPill(if (ai.autoEffects) "AI FX ON" else "AI FX OFF", ai.autoEffects, IosTheme.colors.systemPink, Modifier.weight(1f)) { controller.aiEngine.setAutoEffects(!ai.autoEffects) }
                     SnapPill("PREP NEXT", false, AppleTokens.AccentGold, Modifier.weight(1f)) { controller.aiEngine.prepareNext() }
                 }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SnapPill("AFRO MIX", ai.personality == DjPersonality.AFROBEATS && ai.running, AppleTokens.AccentGold, Modifier.weight(1f)) {
+                        controller.aiEngine.setPersonality(DjPersonality.AFROBEATS)
+                        controller.aiEngine.setAutoDrums(true)
+                        controller.aiEngine.setAutoEffects(true)
+                        controller.aiEngine.startAutonomous()
+                    }
+                    SnapPill("AMAPIANO MIX", ai.personality == DjPersonality.AMAPIANO && ai.running, IosTheme.colors.systemPurple, Modifier.weight(1f)) {
+                        controller.aiEngine.setPersonality(DjPersonality.AMAPIANO)
+                        controller.aiEngine.setAutoDrums(true)
+                        controller.aiEngine.setAutoEffects(true)
+                        controller.aiEngine.startAutonomous()
+                    }
+                }
                 DspSliderRow(
                     label = "AI MIX INTENSITY",
                     valueText = "${(ai.mixingIntensity * 100).roundToInt()}%",
@@ -367,7 +381,7 @@ fun DjConsoleScreen(
                     OutlinedTextField(
                         value = aiCommand,
                         onValueChange = { aiCommand = it },
-                        placeholder = { Text("Try: mix now, sort queue, status, help…") },
+                        placeholder = { Text("Try: afro mix, mix now, sort queue, help…") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { sendCommand() }),

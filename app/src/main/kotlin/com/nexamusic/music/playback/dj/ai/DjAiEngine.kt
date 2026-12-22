@@ -243,7 +243,21 @@ class DjAiEngine(
             "manual" in p || "take control" in p -> { takeManualControl(); "Manual control — AI standing by" }
             "cancel arm" in p -> { cancelArmedMix(); "Armed mix cancelled" }
             "arm" in p -> { armMixWindow(); "Mix armed for next window" }
-            "afrobeats" in p || "amapiano" in p -> { setPersonality(DjPersonality.AFROBEATS); "Personality: Afrobeats" }
+            "afro mix" in p || "afro songs" in p || ("afro" in p && "mix" in p) -> {
+                setPersonality(DjPersonality.AFROBEATS)
+                setAutoDrums(true); setAutoEffects(true)
+                startAutonomous()
+                "Afro mix started (Afrobeats mode, auto drums/FX on)"
+            }
+            "amapiano mix" in p -> {
+                setPersonality(DjPersonality.AMAPIANO)
+                setAutoDrums(true); setAutoEffects(true)
+                startAutonomous()
+                "Amapiano mix started (auto drums/FX on)"
+            }
+            "amapiano" in p || "piano" in p -> { setPersonality(DjPersonality.AMAPIANO); "Personality: Amapiano" }
+            "afro pop" in p || "afropop" in p -> { setPersonality(DjPersonality.AFRO_POP); "Personality: Afro Pop" }
+            "afrobeats" in p || "afro" in p -> { setPersonality(DjPersonality.AFROBEATS); "Personality: Afrobeats" }
             "club" in p -> { setPersonality(DjPersonality.CLUB); "Personality: Club" }
             "edm" in p -> { setPersonality(DjPersonality.EDM); "Personality: EDM" }
             "hip" in p -> { setPersonality(DjPersonality.HIP_HOP); "Personality: Hip-Hop" }
@@ -710,7 +724,7 @@ class DjAiEngine(
         val beatMs = (60_000f / bpm).toLong().coerceIn(250L, 1000L)
         val barsBetween = when (uiState.personality) {
             DjPersonality.CLUB, DjPersonality.EDM -> 2
-            DjPersonality.HIP_HOP, DjPersonality.AFROBEATS -> 2
+            DjPersonality.HIP_HOP, DjPersonality.AFROBEATS, DjPersonality.AFRO_POP, DjPersonality.AMAPIANO -> 2
             DjPersonality.OPEN_FORMAT -> 4
             DjPersonality.LOUNGE -> 8
         }
@@ -720,6 +734,8 @@ class DjAiEngine(
         val delayToBeat = msUntilNextBeat(active, beatMs)
         val pattern = when (uiState.personality) {
             DjPersonality.AFROBEATS -> listOf(DjSamplePad.KICK, DjSamplePad.LASER, DjSamplePad.CLAP)
+            DjPersonality.AFRO_POP -> listOf(DjSamplePad.KICK, DjSamplePad.CLAP, DjSamplePad.SWEEP)
+            DjPersonality.AMAPIANO -> listOf(DjSamplePad.KICK, DjSamplePad.SNARE, DjSamplePad.LASER)
             DjPersonality.CLUB, DjPersonality.EDM -> listOf(DjSamplePad.KICK, DjSamplePad.SWEEP, DjSamplePad.RISER)
             DjPersonality.HIP_HOP -> listOf(DjSamplePad.KICK, DjSamplePad.SNARE, DjSamplePad.CLAP)
             DjPersonality.LOUNGE -> listOf(DjSamplePad.SWEEP, DjSamplePad.AIRHORN)
@@ -827,7 +843,28 @@ class DjAiEngine(
         val keyScore = harmonicDistance(activeKey, row.camelotKey)
         val energyScore = abs(energyFromBpm(row.bpm) - targetEnergy) * 40f
         val recentPenalty = if (row.mediaId in recentMediaIds) 50f else 0f
-        return bpmScore + keyScore * 10f + energyScore + recentPenalty
+        val personality = _ui.value.personality
+        val afroBias = when (personality) {
+            DjPersonality.AFROBEATS, DjPersonality.AFRO_POP, DjPersonality.AMAPIANO -> {
+                val text = "${row.title} ${row.artist}".lowercase()
+                val afroHint = listOf("afro", "amapiano", "piano", "burna", "wizkid", "davido", "rema", "asake", "tems", "ayra", "fela", "naija", "lagos", "afropop")
+                    .any { it in text }
+                val bpm = row.bpm
+                val bpmHint = when (personality) {
+                    DjPersonality.AMAPIANO -> bpm in 100f..118f
+                    DjPersonality.AFRO_POP -> bpm in 96f..126f
+                    else -> bpm in 95f..128f
+                }
+                when {
+                    afroHint -> -18f
+                    bpmHint -> -8f
+                    bpm > 0f -> 6f
+                    else -> 0f
+                }
+            }
+            else -> 0f
+        }
+        return bpmScore + keyScore * 10f + energyScore + recentPenalty + afroBias
     }
 
     private fun harmonicDistance(a: String?, b: String?): Int {
@@ -853,6 +890,8 @@ class DjAiEngine(
     private fun chooseFlavor(p: DjPersonality, intensity: Float): TransitionFlavor {
         return when (p) {
             DjPersonality.AFROBEATS -> if (intensity > 0.7f) TransitionFlavor.DROP_SWAP else TransitionFlavor.BASS_SWAP
+            DjPersonality.AFRO_POP -> if (intensity > 0.6f) TransitionFlavor.FILTER_SWEEP else TransitionFlavor.SMOOTH_BLEND
+            DjPersonality.AMAPIANO -> if (intensity > 0.65f) TransitionFlavor.ECHO_OUT else TransitionFlavor.BASS_SWAP
             DjPersonality.CLUB -> if (intensity > 0.6f) TransitionFlavor.FILTER_SWEEP else TransitionFlavor.SMOOTH_BLEND
             DjPersonality.EDM -> if (intensity > 0.65f) TransitionFlavor.DROP_SWAP else TransitionFlavor.ECHO_OUT
             DjPersonality.HIP_HOP -> if (intensity > 0.5f) TransitionFlavor.BACKSPIN else TransitionFlavor.QUICK_CUT
