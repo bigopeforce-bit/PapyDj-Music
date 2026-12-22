@@ -201,6 +201,7 @@ import com.nexamusic.music.extensions.metadata
 import com.nexamusic.music.extensions.setOffloadEnabled
 import com.nexamusic.music.extensions.toEnum
 import com.nexamusic.music.extensions.toMediaItem
+import com.nexamusic.music.constants.SongSortType
 import com.nexamusic.music.extensions.toPersistQueue
 import com.nexamusic.music.extensions.toQueue
 import com.nexamusic.music.lyrics.LyricsHelper
@@ -583,6 +584,7 @@ class MusicService :
             recorderFor = { target -> playerMixRecorders[target] },
             vocalSuppressionFor = { target -> playerVocalSuppressionProcessors[target] },
             modulationFor = { target -> playerModulationProcessors[target] },
+            seedQueue = { seedAutoDjQueue() },
         )
     }
 
@@ -2388,6 +2390,30 @@ class MusicService :
 
     fun clearAutomix() {
         automixItems.value = emptyList()
+    }
+
+    /**
+     * Seeds the player queue for AI DJ when it's empty.
+     * Picks real library songs (liked/recent/most played) so Auto DJ can start immediately.
+     */
+    private suspend fun seedAutoDjQueue(): Int {
+        if (player.mediaItemCount > 0) return player.mediaItemCount
+        val candidates = withContext(Dispatchers.IO) {
+            val liked = runCatching { database.likedSongs(SongSortType.PLAY_TIME, true).first() }.getOrDefault(emptyList())
+            val recent = runCatching { database.songs(SongSortType.CREATE_DATE, true).first() }.getOrDefault(emptyList())
+            val played = runCatching { database.songs(SongSortType.PLAY_TIME, true).first() }.getOrDefault(emptyList())
+            (liked + recent + played)
+                .distinctBy { it.id }
+                .take(40)
+        }
+        if (candidates.isEmpty()) return 0
+        val items = candidates.map { it.toMediaItem() }
+        return withContext(Dispatchers.Main) {
+            if (player.mediaItemCount > 0) return@withContext player.mediaItemCount
+            player.setMediaItems(items, 0, 0L)
+            player.prepare()
+            items.size
+        }
     }
 
     fun playNext(items: List<MediaItem>) {

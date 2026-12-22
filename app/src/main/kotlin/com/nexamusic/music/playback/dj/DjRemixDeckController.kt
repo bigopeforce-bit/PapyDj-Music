@@ -148,6 +148,7 @@ class DjRemixDeckController(
     private val recorderFor: (Player) -> DjMixRecorderAudioProcessor?,
     private val vocalSuppressionFor: (Player) -> VocalSuppressionAudioProcessor? = { null },
     private val modulationFor: (Player) -> DjModulationAudioProcessor? = { null },
+    private val seedQueue: (suspend () -> Int)? = null,
 ) {
     private val _state = MutableStateFlow(DjConsoleState())
     val state: StateFlow<DjConsoleState> = _state.asStateFlow()
@@ -395,6 +396,18 @@ class DjRemixDeckController(
             loadItemIntoPlayer(ensureStandbyPlayer(), item)
         }
         syncSnapshot()
+    }
+
+    /**
+     * Auto-seed the queue when empty so AI DJ can actually run the machine.
+     * Returns number of tracks added (0 if nothing could be added).
+     */
+    suspend fun ensureAutoDjQueueSeeded(): Int {
+        val primary = primaryPlayer()
+        if (primary.mediaItemCount > 0) return primary.mediaItemCount
+        val added = runCatching { seedQueue?.invoke() ?: 0 }.getOrDefault(0)
+        if (added > 0) syncSnapshot()
+        return if (primary.mediaItemCount > 0) primary.mediaItemCount else added
     }
 
     fun loadNextFromQueue(deckId: DeckId) {

@@ -93,6 +93,10 @@ import com.nexamusic.music.ui.component.LocalPooledGlass
 import com.nexamusic.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.nexamusic.music.ui.component.backdrop.backdrops.layerBackdrop
 import androidx.compose.runtime.saveable.rememberSaveable
+import android.app.PictureInPictureParams
+import android.os.Build
+import android.util.Rational
+import androidx.compose.ui.platform.LocalContext
 import com.nexamusic.music.ui.component.heroFootLiveBlur
 import com.nexamusic.music.ui.component.HookPlaySummaryPill
 import com.nexamusic.music.ui.component.PlayerSliderTrack
@@ -1377,6 +1381,33 @@ private fun PlayerV2Content(
                                             .flamingoChrome(additiveChrome)
                                             .graphicsLayer { if (additiveChrome) alpha = AdditiveChromeContentAlpha }
                                     ) {
+                                        val pipActivity = LocalContext.current.let { c ->
+                                            var ctx: android.content.Context? = c
+                                            var act: android.app.Activity? = null
+                                            while (ctx is android.content.ContextWrapper) { if (ctx is android.app.Activity) { act = ctx; break }; ctx = ctx.baseContext }
+                                            act
+                                        }
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            IconButton(
+                                                onClick = {
+                                                    runCatching {
+                                                        pipActivity?.enterPictureInPictureMode(
+                                                            PictureInPictureParams.Builder()
+                                                                .setAspectRatio(Rational(16, 9))
+                                                                .build()
+                                                        )
+                                                    }
+                                                },
+                                                modifier = Modifier.size(40.dp),
+                                            ) {
+                                                SymbolIcon(
+                                                    symbol = sf("pip.enter"),
+                                                    contentDescription = "Picture in picture",
+                                                    size = 22.dp,
+                                                    tint = adaptivePrimary,
+                                                )
+                                            }
+                                        }
                                         IconButton(
                                             onClick = playerConnection::toggleLike,
                                             modifier = Modifier.size(40.dp),

@@ -430,7 +430,7 @@ class DjAiEngine(
         }
     }
 
-    private fun runSafe(st: DjConsoleState, uiState: DjAiUiState) {
+    private suspend fun runSafe(st: DjConsoleState, uiState: DjAiUiState) {
         try {
             tick(st, uiState)
         } catch (t: Throwable) {
@@ -439,7 +439,7 @@ class DjAiEngine(
         }
     }
 
-    private fun tick(st: DjConsoleState, uiState: DjAiUiState) {
+    private suspend fun tick(st: DjConsoleState, uiState: DjAiUiState) {
         val (active, standby) = activeStandby(st)
         val next = pickNextTrack(st, active, standby)
         _ui.update { it.copy(nextTrackTitle = next?.title ?: it.nextTrackTitle, nextTrackArtist = next?.artist ?: it.nextTrackArtist) }
@@ -483,28 +483,34 @@ class DjAiEngine(
         maybeScheduleTransition(st, active, standby, uiState)
     }
 
-    private fun ensurePlayback(st: DjConsoleState, active: DeckUiState, standby: DeckUiState) {
+    private suspend fun ensurePlayback(st: DjConsoleState, active: DeckUiState, standby: DeckUiState) {
         val a = st.deckA
         val b = st.deckB
         if (a.mediaId == null && b.mediaId == null) {
-            if (st.queueTracks.isNotEmpty()) {
-                val first = st.queueTracks.first()
-                _ui.update { it.copy(activity = "Selecting opening track: ${first.title}") }
-                ai { controller.loadQueueIndexToDeck(first.index, DeckId.A) }
-                rememberTrack(first.mediaId)
-                ai { controller.setCrossfader(-1f) }
-                // Start playback immediately so autonomous mode actually "runs the machine".
-                val fresh = controller.state.value
-                val deckA = fresh.deckA
-                if (deckA.mediaId != null && !deckA.isPlaying) ai { controller.togglePlayPause(DeckId.A) }
-                _ui.update { it.copy(activity = "Playing ${first.title} on Deck A") }
-                // Prepare a second track right away for the first auto-mix.
-                val after = controller.state.value
-                val (a2, s2) = activeStandby(after)
-                maybePrepStandby(after, a2, s2, force = true)
-            } else {
-                _ui.update { it.copy(status = "Autonomous DJ active", activity = "Add songs to the queue and AI DJ will mix them automatically") }
+            var queue = st.queueTracks
+            if (queue.isEmpty()) {
+                _ui.update { it.copy(status = "Autonomous DJ active", activity = "Loading songs for Auto DJ…") }
+                val seeded = controller.ensureAutoDjQueueSeeded()
+                queue = controller.state.value.queueTracks
+                if (seeded <= 0 || queue.isEmpty()) {
+                    _ui.update { it.copy(status = "Autonomous DJ active", activity = "Add songs to the queue and AI DJ will mix them automatically") }
+                    return
+                }
             }
+            val first = queue.first()
+            _ui.update { it.copy(activity = "Selecting opening track: ${first.title}") }
+            ai { controller.loadQueueIndexToDeck(first.index, DeckId.A) }
+            rememberTrack(first.mediaId)
+            ai { controller.setCrossfader(-1f) }
+            // Start playback immediately so autonomous mode actually "runs the machine".
+            val fresh = controller.state.value
+            val deckA = fresh.deckA
+            if (deckA.mediaId != null && !deckA.isPlaying) ai { controller.togglePlayPause(DeckId.A) }
+            _ui.update { it.copy(activity = "Playing ${first.title} on Deck A") }
+            // Prepare a second track right away for the first auto-mix.
+            val after = controller.state.value
+            val (a2, s2) = activeStandby(after)
+            maybePrepStandby(after, a2, s2, force = true)
             return
         }
         // Recover if a deck ended (autonomous only; manual pause would have triggered override).

@@ -107,7 +107,8 @@ constructor(
                     }
                 }
             }
-            val deadline = System.nanoTime() / 1_000_000 + 20_000L
+            // Fast path: show the first good lyrics quickly; don't block playback/UI for 20s.
+            val deadline = System.nanoTime() / 1_000_000 + 8_000L
             try {
                 fillWindow()
                 while (inFlight > 0) {
@@ -122,7 +123,10 @@ constructor(
                         ?.let { policy.consider(provider.id, index, it) }
                         ?.let { onUpgrade(LyricsWithProvider(it.lyrics, it.provider)) }
                     val best = policy.best
-                    if (best?.sync == LyricsSyncLevel.WORD && (0 until best.priority).all { it in completed }) break
+                    // Return as soon as we have a good synced result and no higher-priority provider can beat it.
+                    if (best != null && (best.sync == LyricsSyncLevel.WORD || best.sync == LyricsSyncLevel.LINE) &&
+                        (0 until best.priority).all { it in completed }
+                    ) break
                     fillWindow()
                 }
                 policy.best?.let { LyricsWithProvider(it.lyrics, it.provider) }

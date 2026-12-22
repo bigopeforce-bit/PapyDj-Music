@@ -6,9 +6,12 @@
 package com.nexamusic.music
 
 import android.annotation.SuppressLint
+import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -216,5 +219,21 @@ class MainActivity : ComponentActivity() {
 
     internal val deepLinkRouter by lazy {
         AppIntentRouter(this, { playerConnection }, listenTogetherManager, partyManager)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        maybeEnterPictureInPicture()
+    }
+
+    private fun maybeEnterPictureInPicture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (isInPictureInPictureMode) return
+        val playing = playerConnection?.isPlaying?.value == true
+        if (!playing) return
+        val params = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(16, 9))
+            .build()
+        runCatching { enterPictureInPictureMode(params) }
     }
 }
