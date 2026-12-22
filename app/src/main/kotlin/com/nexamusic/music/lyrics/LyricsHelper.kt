@@ -65,6 +65,7 @@ constructor(
     }
 
     private val cache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
+    private val bestCache = LruCache<String, LyricsWithProvider>(MAX_CACHE_SIZE)
     private var currentLyricsJob: Job? = null
 
     suspend fun getLyrics(
@@ -80,6 +81,10 @@ constructor(
 
         val providers = resolveLyricsProviders().usableFor(isLocalSong(mediaMetadata.id))
             .filter { LyricsProviderSettings.isEnabled(context, it) }
+        val cacheKey = listOf(mediaMetadata.id, mediaMetadata.artists.joinToString { it.name }, mediaMetadata.title, mediaMetadata.duration.toString(), mediaMetadata.album?.title.orEmpty(), providers.joinToString(",") { it.id }).joinToString("|")
+        bestCache.get(cacheKey)?.let { cached ->
+            if (cached.lyrics.isNotBlank() && cached.lyrics != LYRICS_NOT_FOUND) return cached
+        }
         return coroutineScope {
             val policy = LyricsUpgradePolicy()
             initialLyrics?.takeIf { initial -> providers.any { it.id == initial.provider } }?.let {
@@ -129,8 +134,12 @@ constructor(
                     ) break
                     fillWindow()
                 }
-                policy.best?.let { LyricsWithProvider(it.lyrics, it.provider) }
-                    ?: LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+                (policy.best?.let { LyricsWithProvider(it.lyrics, it.provider) }
+                    ?: LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")).also { best ->
+                    if (best.lyrics.isNotBlank() && best.lyrics != LYRICS_NOT_FOUND) {
+                        bestCache.put(cacheKey, best)
+                    }
+                }
             } finally {
                 jobs.forEach { it.cancel() }
                 answers.cancel()

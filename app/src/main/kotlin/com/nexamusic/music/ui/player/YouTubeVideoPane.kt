@@ -99,6 +99,14 @@ internal fun YouTubeVideoPane(
         if (fullscreenOnly) videoController.exoPlayer.playWhenReady = playing
     }
 
+    // Keep video playback snappy: when the pane becomes visible, ensure the player is ready/playing.
+    LaunchedEffect(visible, fullscreenOnly, playing) {
+        if ((visible || fullscreenOnly) && playing) {
+            runCatching { videoController.exoPlayer.playWhenReady = true }
+            runCatching { if (!videoController.exoPlayer.isPlaying) videoController.exoPlayer.play() }
+        }
+    }
+
     if (fullscreenOnly) LaunchedEffect(videoController) {
         while (true) {
             val exo = videoController.exoPlayer

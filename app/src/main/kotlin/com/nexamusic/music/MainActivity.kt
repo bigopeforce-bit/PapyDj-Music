@@ -164,9 +164,27 @@ class MainActivity : ComponentActivity() {
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
+        // Cold launch from the launcher only (WelcomeActivity hands off with this extra);
+        // notification/deep-link opens go straight to the app.
+        val playIntro = savedInstanceState == null && intent.getBooleanExtra(EXTRA_PLAY_INTRO, false)
+        setContent {
+            var showIntro by rememberSaveable { mutableStateOf(playIntro) }
+            Box(Modifier.fillMaxSize()) {
+                AppRootContent(
+                    activity = this@MainActivity,
+                    intentRouter = deepLinkRouter,
+                    playerConnection = playerConnection,
+                    database = database,
+                    downloadUtil = downloadUtil,
+                    syncUtils = syncUtils,
+                    historyDataSource = historyDataSource,
+                )
+                if (showIntro) com.nexamusic.music.ui.component.NexaMusicIntro(onFinished = { showIntro = false })
+            }
+        }
+
         lifecycleScope.launch {
-            // Wait for Application's first DataStore snapshot and account hydration.
-            // This is suspendable IO, not a blocking read on the launcher thread.
+            // Apply settings after first frame; don't block UI on DataStore/account hydration.
             (application as App).awaitStartupPreferences()
             val settings = dataStore.data.first()
             stopMusicOnTaskClear = settings[StopMusicOnTaskClearKey] ?: false
@@ -192,28 +210,6 @@ class MainActivity : ComponentActivity() {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     }
                 }
-        }
-
-        // Cold launch from the launcher only (WelcomeActivity hands off with this extra);
-        // notification/deep-link opens go straight to the app.
-        val playIntro = savedInstanceState == null && intent.getBooleanExtra(EXTRA_PLAY_INTRO, false)
-        lifecycleScope.launch {
-            (application as App).awaitStartupPreferences()
-            setContent {
-                var showIntro by rememberSaveable { mutableStateOf(playIntro) }
-                Box(Modifier.fillMaxSize()) {
-                    AppRootContent(
-                        activity = this@MainActivity,
-                        intentRouter = deepLinkRouter,
-                        playerConnection = playerConnection,
-                        database = database,
-                        downloadUtil = downloadUtil,
-                        syncUtils = syncUtils,
-                        historyDataSource = historyDataSource,
-                    )
-                    if (showIntro) com.nexamusic.music.ui.component.NexaMusicIntro(onFinished = { showIntro = false })
-                }
-            }
         }
     }
 
