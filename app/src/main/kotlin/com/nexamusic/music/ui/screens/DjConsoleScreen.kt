@@ -601,14 +601,14 @@ fun DjConsoleScreen(
                             )
                         }
                     }
-                    state.statusBanner?.let { banner ->
-                        if (state.harmonicMatchLabel != null && state.harmonicMatchLabel != banner) {
-                            Text(
-                                text = state.harmonicMatchLabel,
-                                fontSize = 10.sp,
-                                color = IosTheme.colors.secondaryLabel,
-                            )
-                        }
+                    val harmonic = state.harmonicMatchLabel
+                    val banner = state.statusBanner
+                    if (banner != null && harmonic != null && harmonic != banner) {
+                        Text(
+                            text = harmonic,
+                            fontSize = 10.sp,
+                            color = IosTheme.colors.secondaryLabel,
+                        )
                     }
                 }
             }
