@@ -239,25 +239,34 @@ fun DjConsoleScreen(
             }
 
             // AI DJ Control Panel (Autonomous + Assistant) — drives the real decks
-            GlassSectionCard {
+            GlassSectionCard(accentBorder = AppleTokens.AccentGold.copy(alpha = 0.40f)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("AI DJ CONTROL", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = IosTheme.colors.secondaryLabel)
-                        Text(ai.status, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = IosTheme.colors.label)
+                        Text("AI DJ CONTROL", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppleTokens.AccentGold)
+                        Text(ai.status, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = IosTheme.colors.label)
                         if (ai.activity.isNotBlank()) Text(ai.activity, fontSize = 11.sp, color = IosTheme.colors.systemPurple)
+                        Text(
+                            text = when (ai.mode) {
+                                DjAiMode.AUTONOMOUS -> "Auto-mixing in real time on the live decks"
+                                DjAiMode.ASSISTANT -> "Suggestions ready — you decide when to mix"
+                                DjAiMode.OFF -> "Manual mode — AI standing by"
+                            },
+                            fontSize = 10.sp,
+                            color = IosTheme.colors.secondaryLabel,
+                        )
                     }
                     Box(
                         modifier = Modifier
                             .clip(ContinuousRoundedRectangle(12.dp))
-                            .background(if (ai.running) AppleTokens.AccentRed else IosTheme.colors.secondarySystemFill)
+                            .background(if (ai.running) AppleTokens.AccentRed else AppleTokens.AccentGold)
                             .clickable { if (ai.running) controller.aiEngine.stop("Stopped by user") else controller.aiEngine.startAutonomous() }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                     ) {
-                        Text(if (ai.running) "STOP" else "START AI DJ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(if (ai.running) "STOP" else "START AI DJ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (ai.running) Color.White else AppleTokens.Ink)
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,7 +282,7 @@ fun DjConsoleScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SnapPill(if (ai.autoDrums) "AI DRUMS ON" else "AI DRUMS OFF", ai.autoDrums, IosTheme.colors.systemYellow, Modifier.weight(1f)) { controller.aiEngine.setAutoDrums(!ai.autoDrums) }
                     SnapPill(if (ai.autoEffects) "AI FX ON" else "AI FX OFF", ai.autoEffects, IosTheme.colors.systemPink, Modifier.weight(1f)) { controller.aiEngine.setAutoEffects(!ai.autoEffects) }
-                    SnapPill("PREP NEXT", false, IosTheme.colors.systemTeal, Modifier.weight(1f)) { controller.aiEngine.prepareNext() }
+                    SnapPill("PREP NEXT", false, AppleTokens.AccentGold, Modifier.weight(1f)) { controller.aiEngine.prepareNext() }
                 }
                 DspSliderRow(
                     label = "AI MIX INTENSITY",
@@ -325,10 +334,10 @@ fun DjConsoleScreen(
                     Text("Next: ${ai.nextTrackTitle}${ai.nextTrackArtist?.let { " • $it" } ?: ""}", fontSize = 11.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (ai.suggestions.isNotEmpty()) {
-                    Text(ai.suggestions.take(2).joinToString("  •  "), fontSize = 10.sp, color = IosTheme.colors.tertiaryLabel, maxLines = 2)
+                    Text("Suggestions: " + ai.suggestions.take(2).joinToString("  •  "), fontSize = 10.sp, color = IosTheme.colors.tertiaryLabel, maxLines = 2)
                 }
                 if (ai.armedAction.isNotBlank()) {
-                    Text(ai.armedAction, fontSize = 10.sp, color = IosTheme.colors.systemYellow, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Armed: ${ai.armedAction}", fontSize = 10.sp, color = IosTheme.colors.systemYellow, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (ai.lastAction.isNotBlank()) {
                     Text("Last: ${ai.lastAction}", fontSize = 10.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -351,7 +360,7 @@ fun DjConsoleScreen(
                     OutlinedTextField(
                         value = aiCommand,
                         onValueChange = { aiCommand = it },
-                        placeholder = { Text("Tell AI DJ (e.g. mix now, more energy)") },
+                        placeholder = { Text("Try: mix now, sort queue, status, help…") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { sendCommand() }),
@@ -562,25 +571,37 @@ fun DjConsoleScreen(
             }
 
             if (state.harmonicMatchLabel != null || state.nextDropCountdownSec != null || state.statusBanner != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    (state.statusBanner ?: state.harmonicMatchLabel)?.let {
-                        Text(
-                            text = it,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = IosTheme.colors.systemPurple,
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        (state.statusBanner ?: state.harmonicMatchLabel)?.let {
+                            Text(
+                                text = it,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = IosTheme.colors.systemPurple,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        state.nextDropCountdownSec?.let { sec ->
+                            Text(
+                                text = "Next Drop in ${sec}s",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = IosTheme.colors.systemOrange,
+                            )
+                        }
                     }
-                    state.nextDropCountdownSec?.let { sec ->
-                        Text(
-                            text = "Next Drop in ${sec}s",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = IosTheme.colors.systemOrange,
-                        )
+                    state.statusBanner?.let { banner ->
+                        if (state.harmonicMatchLabel != null && state.harmonicMatchLabel != banner) {
+                            Text(
+                                text = state.harmonicMatchLabel,
+                                fontSize = 10.sp,
+                                color = IosTheme.colors.secondaryLabel,
+                            )
+                        }
                     }
                 }
             }

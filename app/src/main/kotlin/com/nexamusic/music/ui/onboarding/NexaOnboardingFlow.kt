@@ -341,7 +341,7 @@ private fun OfflineScreen(reduceMotion: Boolean, play: Boolean) {
         Spacer(Modifier.height(8.dp))
         RichHeadline("Your music.\nEven offline.", "Even offline.", NexaIntroTokens.OfflineText, NexaIntroTokens.Saffron)
         Spacer(Modifier.height(14.dp))
-        Text("Download once, play anywhere, in premium quality.", color=NexaIntroTokens.OfflineText, fontSize=17.sp, lineHeight=24.sp)
+        Text("Download once, play anywhere, in high quality.", color=NexaIntroTokens.OfflineText, fontSize=17.sp, lineHeight=24.sp)
         Spacer(Modifier.height(24.dp))
         Box(Modifier.fillMaxWidth().height(158.dp), contentAlignment=Alignment.Center) {
             Canvas(Modifier.size(132.dp)) {

@@ -416,7 +416,10 @@ class DjRemixDeckController(
         val primary = primaryPlayer()
         val curIdx = primary.currentMediaItemIndex
         val total = primary.mediaItemCount
-        if (total - curIdx <= 2) return 0
+        if (total - curIdx <= 2) {
+            _state.update { it.copy(statusBanner = "Not enough upcoming tracks to sort") }
+            return 0
+        }
 
         val curId = primary.currentMediaItem?.mediaId ?: return 0
         val curBpm = djEngine.analysisFor(curId)?.grid?.bpm?.takeIf { it > 0f } ?: 120f
@@ -430,6 +433,7 @@ class DjRemixDeckController(
         }
         ensureStandbyHasNextTrack()
         syncSnapshot()
+        _state.update { it.copy(statusBanner = "Queue sorted by BPM (${sorted.size} tracks)") }
         return sorted.size
     }
 

@@ -234,7 +234,7 @@
     <string name="edit_lyrics">Edit lyrics</string>
     <string name="search_lyrics">Search lyrics</string>
     <string name="search_cover">Find cover</string>
-    <string name="upgrade_download_quality">Upgrade download quality</string>
+    <string name="upgrade_download_quality">Higher download quality</string>
     <string name="upgrade_download_quality_desc">Downloads the best version, then replaces the current file and its metadata only when it is complete and better.</string>
     <string name="analyze_library">Analyze device and downloaded songs for AutoMix</string>
     <string name="analyze_library_desc">Stores beats, key and energy once, so AutoMix uses no CPU to analyze those songs while playing. Tap again while running to stop.</string>
@@ -567,7 +567,7 @@
     <string name="clear_search_history">Clear search history</string>
     <string name="clear_search_history_confirm">Are you sure you want to clear all search history?</string>
     <string name="use_login_for_browse">Use login for browsing content</string>
-    <string name="use_login_for_browse_desc">This can influence what content you see and for example shows premium-only albums if you are logged in with a Premium account</string>
+    <string name="use_login_for_browse_desc">This can influence what content you see and for example shows albums available to your signed-in account</string>
     <string name="disable_screenshot">Disable screenshot</string>
     <string name="disable_screenshot_desc">When this option is on, screenshots and the app\'s view in Recents are disabled.</string>
     <string name="enable_lrclib">Enable LrcLib lyrics provider</string>

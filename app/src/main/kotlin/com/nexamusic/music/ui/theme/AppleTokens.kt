@@ -24,6 +24,7 @@ object AppleTokens {
     val MetallicGold = Color(0xFFD4AF37)
     val ChampagneGold = Color(0xFFF9E5A0)
     val DarkGold = Color(0xFF6F4E00)
+    val Ink = Color(0xFF0A0A0A)
     val NeonPurple = Color(0xFFB000FF)
     val NeonMagenta = Color(0xFFFF00D4)
     val ElectricBlue = Color(0xFF0066FF)

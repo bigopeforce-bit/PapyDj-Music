@@ -188,9 +188,14 @@ class DjAiEngine(
             "drum off" in p || "stop drum" in p -> { setAutoDrums(false); "Auto drums disabled" }
             "fx off" in p || "effects off" in p || "stop fx" in p || "stop effect" in p -> { setAutoEffects(false); "Auto FX disabled" }
             "stop mix" in p || "cancel mix" in p || "stop transition" in p -> { pendingTransition = null; "Mix cancelled" }
-            "start" in p && ("auto" in p || "autonomous" in p) -> { startAutonomous(); "Autonomous DJ started" }
+            "loop" in p && ("off" in p || "exit" in p || "stop" in p) -> {
+                val (active, _) = activeStandby(st)
+                ai { controller.exitLoop(active.id) }
+                "Loop off on Deck ${active.id.name}"
+            }
+            "start" in p && ("auto" in p || "autonomous" in p || "dj" in p) -> { startAutonomous(); "Autonomous DJ started" }
             "assistant" in p -> { startAssistant(); "Assistant ready" }
-            "stop" in p -> { stop("Stopped by command"); "AI DJ stopped" }
+            "stop" in p && !("loop" in p) && !("drum" in p) && !("fx" in p) && !("effect" in p) && !("mix" in p) && !("transition" in p) -> { stop("Stopped by command"); "AI DJ stopped" }
             "manual" in p || "take control" in p -> { takeManualControl(); "Manual control — AI standing by" }
             "cancel arm" in p -> { cancelArmedMix(); "Armed mix cancelled" }
             "arm" in p -> { armMixWindow(); "Mix armed for next window" }
@@ -205,14 +210,43 @@ class DjAiEngine(
             "transition" in p || "mix" in p -> { triggerTransitionNow(st); "Mix triggered" }
             "prepare" in p || "next" in p -> { prepareNext(st); "Next track prepared" }
             "sync" in p -> { syncStandby(); "Standby deck synced to active" }
+            "sort queue" in p || "sort" in p -> {
+                val n = ai { controller.sortQueueHarmonically() }
+                if (n > 0) "Queue sorted by BPM ($n tracks)" else "Not enough upcoming tracks to sort"
+            }
+            "loop" in p -> {
+                val (active, _) = activeStandby(st)
+                ai { controller.toggleLoop(active.id, 4f) }
+                "4-beat loop toggled on Deck ${active.id.name}"
+            }
+            "backspin" in p -> {
+                val (active, _) = activeStandby(st)
+                ai { controller.triggerBackspin(active.id) }
+                "Backspin on Deck ${active.id.name}"
+            }
+            "vocal" in p || "instrumental" in p || "acapella" in p -> {
+                val (active, _) = activeStandby(st)
+                ai { controller.toggleInstrumental(active.id) }
+                "Instrumental/vocal mode toggled on Deck ${active.id.name}"
+            }
+            "key lock" in p || "keylock" in p -> {
+                val (active, _) = activeStandby(st)
+                ai { controller.toggleKeyLock(active.id) }
+                "Key lock toggled on Deck ${active.id.name}"
+            }
             "play" in p || "pause" in p -> {
                 val (active, _) = activeStandby(st)
                 if (active.mediaId != null) ai { controller.togglePlayPause(active.id) }
                 "Playback toggled"
             }
+            "what next" in p || "status" in p -> {
+                val (active, standby) = activeStandby(st)
+                val next = _ui.value.nextTrackTitle ?: "none prepared"
+                "Active: ${active.title ?: "empty"} | Standby: ${standby.title ?: "empty"} | Next: $next"
+            }
             "drum" in p -> { setAutoDrums(true); "Auto drums enabled" }
             "fx" in p || "effect" in p -> { setAutoEffects(true); "Auto FX enabled" }
-            "help" in p || "commands" in p -> "Commands: start auto, assistant, stop, manual, mix now, next, prepare, more energy, calm, arm, sync, play/pause, drum off/on, fx off/on, afrobeats/club/edm/hip-hop/lounge/open"
+            "help" in p || "commands" in p -> "Commands: start auto, assistant, stop, manual, mix now, next, prepare, sort queue, more energy, calm, arm, sync, play/pause, loop, loop off, backspin, instrumental, key lock, drum off/on, fx off/on, afrobeats/club/edm/hip-hop/lounge/open, status"
             else -> "Unknown command — say \"help\" for the command list"
         }
         _ui.update { it.copy(lastAction = action, suggestions = (listOf(action) + it.suggestions).take(6)) }
