@@ -263,7 +263,14 @@ fun DjConsoleScreen(
                         modifier = Modifier
                             .clip(ContinuousRoundedRectangle(12.dp))
                             .background(if (ai.running) AppleTokens.AccentRed else AppleTokens.AccentGold)
-                            .clickable { if (ai.running) controller.aiEngine.stop("Stopped by user") else controller.aiEngine.startAutonomous() }
+                            .clickable {
+                                if (ai.running) controller.aiEngine.stop("Stopped by user")
+                                else {
+                                    controller.aiEngine.setAutoDrums(true)
+                                    controller.aiEngine.setAutoEffects(true)
+                                    controller.aiEngine.startAutonomous()
+                                }
+                            }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                     ) {
                         Text(if (ai.running) "STOP" else "START AI DJ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (ai.running) Color.White else AppleTokens.Ink)

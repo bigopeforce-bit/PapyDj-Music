@@ -84,11 +84,15 @@ class DjAiEngine(
             }
             pendingTransition = null
         }
-        _ui.update { it.copy(mode = mode, running = mode == DjAiMode.AUTONOMOUS) }
-        persist()
         when (mode) {
-            DjAiMode.OFF -> stop("AI DJ turned off")
+            DjAiMode.OFF -> {
+                _ui.update { it.copy(mode = mode, running = false) }
+                persist()
+                stop("AI DJ turned off")
+            }
             DjAiMode.ASSISTANT -> {
+                _ui.update { it.copy(mode = mode, running = false) }
+                persist()
                 if (leavingAutonomous) runCatching {
                     ai { controller.setFilter(DeckId.A, 0f); controller.setEq(DeckId.A, 0f, 0f, 0f) }
                     ai { controller.setFilter(DeckId.B, 0f); controller.setEq(DeckId.B, 0f, 0f, 0f) }
@@ -96,16 +100,56 @@ class DjAiEngine(
                 _ui.update { it.copy(running = false, status = "Assistant ready", activity = "Watching decks and suggesting moves", plannedTransitionSec = null, armedAction = "", preview = "") }
                 ensureLoop()
             }
-            DjAiMode.AUTONOMOUS -> startAutonomous()
+            DjAiMode.AUTONOMOUS -> {
+                // Full autonomous start (enables drums/FX and kicks the machine now).
+                startAutonomous()
+            }
         }
     }
 
     fun startAutonomous() {
-        _ui.update { it.copy(mode = DjAiMode.AUTONOMOUS, running = true, status = "Autonomous DJ active", activity = "Analyzing library and decks") }
-        lastTransitionAtMs = 0L
+        actionGeneration++
         pendingTransition = null
+        lastTransitionAtMs = 0L
+        _ui.update {
+            it.copy(
+                mode = DjAiMode.AUTONOMOUS,
+                running = true,
+                autoDrums = true,
+                autoEffects = true,
+                status = "Autonomous DJ active",
+                activity = "Starting the machine: loading decks and picking the next mix",
+                armedAction = "",
+                preview = "",
+            )
+        }
         persist()
         ensureLoop()
+        // Kick off immediately so START feels instant (load/play/prep/mix), not after the first 450ms tick.
+        scope.launch {
+            try {
+                val st = controller.state.value
+                val (active, standby) = activeStandby(st)
+                ensurePlayback(st, active, standby)
+                val fresh = controller.state.value
+                val (a2, s2) = activeStandby(fresh)
+                maybePrepStandby(fresh, a2, s2, force = true)
+                val fresh2 = controller.state.value
+                val (a3, s3) = activeStandby(fresh2)
+                if (a3.mediaId != null && !a3.isPlaying && s3.mediaId == null) {
+                    // If only one deck is loaded, make sure it's actually playing.
+                    ai { controller.togglePlayPause(a3.id) }
+                    ai { controller.setCrossfader(if (a3.id == DeckId.A) -1f else 1f) }
+                }
+                _ui.update { state ->
+                    if (state.mode == DjAiMode.AUTONOMOUS && state.running) {
+                        state.copy(activity = "Auto DJ running: mixing songs and adding beats automatically")
+                    } else state
+                }
+            } catch (_: Throwable) {
+                _ui.update { it.copy(status = "Autonomous DJ active", activity = "Recovered and continuing") }
+            }
+        }
     }
 
     fun startAssistant() {
@@ -435,9 +479,17 @@ class DjAiEngine(
                 ai { controller.loadQueueIndexToDeck(first.index, DeckId.A) }
                 rememberTrack(first.mediaId)
                 ai { controller.setCrossfader(-1f) }
-                _ui.update { it.copy(activity = "Loaded opening track on Deck A") }
+                // Start playback immediately so autonomous mode actually "runs the machine".
+                val fresh = controller.state.value
+                val deckA = fresh.deckA
+                if (deckA.mediaId != null && !deckA.isPlaying) ai { controller.togglePlayPause(DeckId.A) }
+                _ui.update { it.copy(activity = "Playing ${first.title} on Deck A") }
+                // Prepare a second track right away for the first auto-mix.
+                val after = controller.state.value
+                val (a2, s2) = activeStandby(after)
+                maybePrepStandby(after, a2, s2, force = true)
             } else {
-                _ui.update { it.copy(status = "Autonomous DJ active", activity = "No tracks in queue to play") }
+                _ui.update { it.copy(status = "Autonomous DJ active", activity = "Add songs to the queue and AI DJ will mix them automatically") }
             }
             return
         }
