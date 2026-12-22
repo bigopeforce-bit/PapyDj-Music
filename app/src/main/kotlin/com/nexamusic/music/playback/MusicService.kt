@@ -2392,6 +2392,18 @@ class MusicService :
         automixItems.value = emptyList()
     }
 
+    private fun isDjMixLikeSeed(song: com.nexamusic.music.db.entities.Song): Boolean {
+        val title = song.song.title.lowercase()
+        val artist = song.artists.joinToString(" ") { it.name }.lowercase()
+        val hay = "$title $artist"
+        val hard = listOf("dj mix", "mixtape", "mix tape", "nonstop", "non-stop", "mega mix", "compilation", "full album", "playlist", "best of", "hour of", "hours of", "live set", "dj set")
+        if (hard.any { hay.contains(it) }) return true
+        val dur = song.song.duration
+        if (dur > 15 * 60) return true // long-form mixes/sets; let AI mix normal songs
+        if (dur > 10 * 60 && listOf("mix", "set", "party").any { hay.contains(it) }) return true
+        return false
+    }
+
     /**
      * Seeds the player queue for AI DJ when it's empty.
      * Picks real library songs (liked/recent/most played) so Auto DJ can start immediately.
@@ -2402,9 +2414,10 @@ class MusicService :
             val liked = runCatching { database.likedSongs(SongSortType.PLAY_TIME, true).first() }.getOrDefault(emptyList())
             val recent = runCatching { database.songs(SongSortType.CREATE_DATE, true).first() }.getOrDefault(emptyList())
             val played = runCatching { database.songs(SongSortType.PLAY_TIME, true).first() }.getOrDefault(emptyList())
-            (liked + recent + played)
-                .distinctBy { it.id }
-                .take(40)
+            val pool = (liked + recent + played).distinctBy { it.id }
+            val preferred = pool.filter { !isDjMixLikeSeed(it) }
+            val source = if (preferred.size >= 5) preferred else pool
+            source.take(40)
         }
         if (candidates.isEmpty()) return 0
         val items = candidates.map { it.toMediaItem() }
