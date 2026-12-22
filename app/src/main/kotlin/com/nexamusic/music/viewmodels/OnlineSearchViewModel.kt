@@ -50,6 +50,9 @@ constructor(
     val filter = MutableStateFlow<SearchFilter?>(null)
     var summaryPage by mutableStateOf<SearchSummaryPage?>(null)
     val viewStateMap = mutableStateMapOf<String, ItemsPage?>()
+    /** Last network/search failure so the UI can show an error + retry instead of endless shimmer. */
+    var searchError by mutableStateOf<Throwable?>(null)
+        private set
 
     init {
         viewModelScope.launch {
@@ -60,10 +63,11 @@ constructor(
     }
 
     private suspend fun load(filter: SearchFilter?) {
+        searchError = null
         if (filter == null) {
             if (summaryPage != null) return
             PageCaches.searchSummaries
-                .get(query) { YouTube.searchSummary(query).onFailure { reportException(it) }.getOrNull() }
+                .get(query) { YouTube.searchSummary(query).onFailure { searchError = it; reportException(it) }.getOrNull() }
                 ?.let {
                     com.nexamusic.music.utils.AppleArt.prefetchArtistIds(it.summaries.flatMap { summary -> summary.items })
                     val hideExplicit = context.dataStore.get(HideExplicitKey, false)
@@ -77,7 +81,7 @@ constructor(
         } else {
             if (viewStateMap[filter.value] != null) return
             PageCaches.searchResults
-                .get("$query|${filter.value}") { YouTube.search(query, filter).onFailure { reportException(it) }.getOrNull() }
+                .get("$query|${filter.value}") { YouTube.search(query, filter).onFailure { searchError = it; reportException(it) }.getOrNull() }
                 ?.let { result ->
                     com.nexamusic.music.utils.AppleArt.prefetchArtistIds(result.items)
                     val hideExplicit = context.dataStore.get(HideExplicitKey, false)
@@ -107,6 +111,7 @@ constructor(
      */
     fun refresh() {
         val current = filter.value
+        searchError = null
         if (current == null) {
             summaryPage = null
             PageCaches.searchSummaries.remove(query)

@@ -172,11 +172,17 @@ fun OnlineSearchResult(
         itemsPage == null
     }
 
-    LaunchedEffect(lazyListState) {
+    LaunchedEffect(lazyListState, searchFilter) {
+        var lastLoadedCount = -1
         snapshotFlow {
-            lazyListState.layoutInfo.visibleItemsInfo.any { it.key == "loading" }
-        }.collect { shouldLoadMore ->
-            if (!shouldLoadMore) return@collect
+            val page = searchFilter?.value?.let { viewModel.viewStateMap[it] }
+            val loadingVisible = lazyListState.layoutInfo.visibleItemsInfo.any { it.key == "loading" }
+            Pair(page?.items?.size ?: 0, loadingVisible)
+        }.collect { (itemCount, loadingVisible) ->
+            // Re-emit when a new page arrives so the next continuation can load too,
+            // but never trigger twice for the same page count.
+            if (!loadingVisible || itemCount == lastLoadedCount) return@collect
+            lastLoadedCount = itemCount
             viewModel.loadMore()
         }
     }
@@ -366,6 +372,20 @@ fun OnlineSearchResult(
                             .fillMaxWidth()
                             .heroPullZoom(heroZoom)
                     ) {
+                        // A failed request with no cached page used to look like infinite
+                        // loading. Show a real error with a retry instead.
+                        if (viewModel.searchError != null && isLoadingResults) {
+                            item(key = "search_error") {
+                                EmptyPlaceholder(
+                                    icon = R.drawable.error,
+                                    text = stringResource(R.string.search_error_title),
+                                    hint = stringResource(R.string.search_error_hint),
+                                    actionLabel = stringResource(R.string.retry),
+                                    onAction = { viewModel.refresh() },
+                                    modifier = Modifier.padding(top = 100.dp),
+                                )
+                            }
+                        }
                         if (searchFilter == null) {
                             searchSummary?.summaries?.forEach { summary ->
                                 item {

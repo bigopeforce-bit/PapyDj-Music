@@ -18,6 +18,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -260,7 +263,7 @@ fun DjConsoleScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SnapPill("AUTONOMOUS", ai.mode == DjAiMode.AUTONOMOUS, IosTheme.colors.systemGreen, Modifier.weight(1f)) { controller.aiEngine.setMode(DjAiMode.AUTONOMOUS) }
                     SnapPill("ASSISTANT", ai.mode == DjAiMode.ASSISTANT, IosTheme.colors.systemCyan, Modifier.weight(1f)) { controller.aiEngine.setMode(DjAiMode.ASSISTANT) }
-                    SnapPill("MANUAL", ai.mode == DjAiMode.OFF, IosTheme.colors.systemOrange, Modifier.weight(1f)) { controller.aiEngine.takeManualControl(); controller.aiEngine.setMode(DjAiMode.OFF) }
+                    SnapPill("MANUAL", ai.mode == DjAiMode.OFF, IosTheme.colors.systemOrange, Modifier.weight(1f)) { controller.aiEngine.setMode(DjAiMode.OFF) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DjPersonality.entries.forEach { p ->
@@ -307,7 +310,7 @@ fun DjConsoleScreen(
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SnapPill("PREP NEXT", false, IosTheme.colors.systemCyan, Modifier.weight(1f)) { controller.aiEngine.prepareSuggestedNext() }
+                    SnapPill("SYNC", false, IosTheme.colors.systemCyan, Modifier.weight(1f)) { controller.aiEngine.syncStandby() }
                     SnapPill("MIX NOW", false, AppleTokens.AccentRed, Modifier.weight(1f)) { controller.aiEngine.triggerTransitionNow() }
                     SnapPill("APPLY", true, IosTheme.colors.systemGreen, Modifier.weight(1f)) { controller.aiEngine.applySuggestion() }
                 }
@@ -316,7 +319,7 @@ fun DjConsoleScreen(
                     SnapPill(if (armed) "ARMED" else "ARM MIX", armed, IosTheme.colors.systemYellow, Modifier.weight(1f)) {
                         if (armed) controller.aiEngine.cancelArmedMix() else controller.aiEngine.armMixWindow()
                     }
-                    SnapPill("TAKE CONTROL", true, IosTheme.colors.systemOrange, Modifier.weight(1f)) { controller.aiEngine.takeManualControl() }
+                    SnapPill("STANDBY", ai.mode == DjAiMode.ASSISTANT, IosTheme.colors.systemOrange, Modifier.weight(1f)) { controller.aiEngine.takeManualControl() }
                 }
                 if (ai.nextTrackTitle != null) {
                     Text("Next: ${ai.nextTrackTitle}${ai.nextTrackArtist?.let { " • $it" } ?: ""}", fontSize = 11.sp, color = IosTheme.colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -338,20 +341,23 @@ fun DjConsoleScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = aiCommand,
-                        onValueChange = { aiCommand = it },
-                        placeholder = { Text("Tell AI DJ (e.g. mix now, more energy)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SnapPill("SEND", false, IosTheme.colors.systemPurple) {
+                    val sendCommand = {
                         val cmd = aiCommand.trim()
                         if (cmd.isNotEmpty()) {
                             controller.aiEngine.requestSuggestion(cmd)
                             aiCommand = ""
                         }
                     }
+                    OutlinedTextField(
+                        value = aiCommand,
+                        onValueChange = { aiCommand = it },
+                        placeholder = { Text("Tell AI DJ (e.g. mix now, more energy)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { sendCommand() }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    SnapPill("SEND", false, IosTheme.colors.systemPurple) { sendCommand() }
                 }
             }
 
@@ -1293,9 +1299,11 @@ private fun WaveformDisplay(
             val barW = (stepW * 0.62f).coerceAtLeast(2f)
 
             if (bpm > 20f && durationMs > 0L) {
-                val barMs = (60_000f / bpm) * 4f
+                val barMs = ((60_000f / bpm) * 4f).coerceAtLeast(50f)
                 var t = anchorBeatMs
-                while (t < durationMs.toFloat()) {
+                var drawn = 0
+                while (t < durationMs.toFloat() && drawn < 512) {
+                    drawn++
                     val gx = (t / durationMs.toFloat()).coerceIn(0f, 1f) * size.width
                     drawLine(
                         color = Color.White.copy(alpha = 0.08f),

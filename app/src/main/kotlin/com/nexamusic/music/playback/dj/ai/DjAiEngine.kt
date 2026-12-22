@@ -57,6 +57,7 @@ class DjAiEngine(
         val startAtMs: Long,
         val durationMs: Long,
         val flavor: TransitionFlavor,
+        val previousCurve: CrossfaderCurve = CrossfaderCurve.EQUAL_POWER,
     )
 
     fun startObserving() {
@@ -71,14 +72,28 @@ class DjAiEngine(
     }
 
     fun setMode(mode: DjAiMode) {
-        val wasRunning = _ui.value.running
-        _ui.update { it.copy(mode = mode, running = mode == DjAiMode.AUTONOMOUS && (wasRunning || mode == DjAiMode.AUTONOMOUS)) }
+        val leavingAutonomous = _ui.value.mode == DjAiMode.AUTONOMOUS && mode != DjAiMode.AUTONOMOUS
+        if (leavingAutonomous) {
+            // Cancel any delayed one-shot and undo a half-finished mix before the
+            // mode changes, so switching decks mid-mix never leaves AI artifacts.
+            actionGeneration++
+            val tr = pendingTransition
+            if (tr != null) {
+                runCatching { clearTransitionFx(tr.to, tr.from, tr.flavor) }
+                runCatching { ai { controller.setCrossfaderCurve(tr.previousCurve) } }
+            }
+            pendingTransition = null
+        }
+        _ui.update { it.copy(mode = mode, running = mode == DjAiMode.AUTONOMOUS) }
         persist()
         when (mode) {
             DjAiMode.OFF -> stop("AI DJ turned off")
             DjAiMode.ASSISTANT -> {
-                pendingTransition = null
-                _ui.update { it.copy(running = false, status = "Assistant ready", activity = "Watching decks and suggesting moves") }
+                if (leavingAutonomous) runCatching {
+                    ai { controller.setFilter(DeckId.A, 0f); controller.setEq(DeckId.A, 0f, 0f, 0f) }
+                    ai { controller.setFilter(DeckId.B, 0f); controller.setEq(DeckId.B, 0f, 0f, 0f) }
+                }
+                _ui.update { it.copy(running = false, status = "Assistant ready", activity = "Watching decks and suggesting moves", plannedTransitionSec = null, armedAction = "", preview = "") }
                 ensureLoop()
             }
             DjAiMode.AUTONOMOUS -> startAutonomous()
@@ -136,7 +151,10 @@ class DjAiEngine(
      */
     private fun cleanupAiArtifacts() {
         val tr = pendingTransition
-        if (tr != null) runCatching { clearTransitionFx(tr.to, tr.from, tr.flavor) }
+        if (tr != null) {
+            runCatching { clearTransitionFx(tr.to, tr.from, tr.flavor) }
+            runCatching { ai { controller.setCrossfaderCurve(tr.previousCurve) } }
+        }
         for (id in listOf(DeckId.A, DeckId.B)) {
             runCatching {
                 ai {
@@ -162,29 +180,43 @@ class DjAiEngine(
 
     fun requestSuggestion(prompt: String) {
         val st = controller.state.value
-        val suggestion = buildCommandSuggestion(prompt, st)
-        _ui.update { it.copy(lastAction = suggestion, suggestions = (listOf(suggestion) + it.suggestions).take(6)) }
-        val p = prompt.lowercase()
-        when {
-            "start" in p && "auto" in p -> startAutonomous()
-            "assistant" in p -> startAssistant()
-            "stop" in p -> stop("Stopped by command")
-            "manual" in p || "take control" in p -> takeManualControl()
-            "afrobeats" in p || "amapiano" in p -> setPersonality(DjPersonality.AFROBEATS)
-            "club" in p -> setPersonality(DjPersonality.CLUB)
-            "edm" in p -> setPersonality(DjPersonality.EDM)
-            "hip" in p -> setPersonality(DjPersonality.HIP_HOP)
-            "lounge" in p -> setPersonality(DjPersonality.LOUNGE)
-            "open" in p -> setPersonality(DjPersonality.OPEN_FORMAT)
-            "more energy" in p || "hype" in p -> setEnergyTarget((_ui.value.energyTarget + 0.15f).coerceAtMost(1f))
-            "calm" in p || "less energy" in p -> setEnergyTarget((_ui.value.energyTarget - 0.15f).coerceAtLeast(0.2f))
-            "transition" in p || "mix now" in p -> triggerTransitionNow(st)
-            "prepare" in p || "next" in p -> prepareNext(st)
-            "drum off" in p -> { setAutoDrums(false); _ui.update { it.copy(lastAction = "Auto drums disabled") }; persist() }
-            "drum" in p -> { setAutoDrums(true); _ui.update { it.copy(lastAction = "Auto drums enabled") }; persist() }
-            "fx off" in p || "effects off" in p -> { setAutoEffects(false); _ui.update { it.copy(lastAction = "Auto FX disabled") }; persist() }
-            "fx" in p || "effect" in p -> { setAutoEffects(true); _ui.update { it.copy(lastAction = "Auto FX enabled") }; persist() }
+        val p = prompt.lowercase().trim()
+        // Ordered checks: feature-specific stops and negations come before a generic
+        // "stop" so "stop drums" / "stop effects" never kill the whole DJ session.
+        // The action text is the single source of truth for both the echo and the log.
+        val action: String = when {
+            "drum off" in p || "stop drum" in p -> { setAutoDrums(false); "Auto drums disabled" }
+            "fx off" in p || "effects off" in p || "stop fx" in p || "stop effect" in p -> { setAutoEffects(false); "Auto FX disabled" }
+            "stop mix" in p || "cancel mix" in p || "stop transition" in p -> { pendingTransition = null; "Mix cancelled" }
+            "start" in p && ("auto" in p || "autonomous" in p) -> { startAutonomous(); "Autonomous DJ started" }
+            "assistant" in p -> { startAssistant(); "Assistant ready" }
+            "stop" in p -> { stop("Stopped by command"); "AI DJ stopped" }
+            "manual" in p || "take control" in p -> { takeManualControl(); "Manual control — AI standing by" }
+            "cancel arm" in p -> { cancelArmedMix(); "Armed mix cancelled" }
+            "arm" in p -> { armMixWindow(); "Mix armed for next window" }
+            "afrobeats" in p || "amapiano" in p -> { setPersonality(DjPersonality.AFROBEATS); "Personality: Afrobeats" }
+            "club" in p -> { setPersonality(DjPersonality.CLUB); "Personality: Club" }
+            "edm" in p -> { setPersonality(DjPersonality.EDM); "Personality: EDM" }
+            "hip" in p -> { setPersonality(DjPersonality.HIP_HOP); "Personality: Hip-Hop" }
+            "lounge" in p -> { setPersonality(DjPersonality.LOUNGE); "Personality: Lounge" }
+            "open" in p -> { setPersonality(DjPersonality.OPEN_FORMAT); "Personality: Open Format" }
+            "more energy" in p || "hype" in p -> { setEnergyTarget((_ui.value.energyTarget + 0.15f).coerceAtMost(1f)); "Energy raised" }
+            "calm" in p || "less energy" in p -> { setEnergyTarget((_ui.value.energyTarget - 0.15f).coerceAtLeast(0.2f)); "Energy lowered" }
+            "transition" in p || "mix" in p -> { triggerTransitionNow(st); "Mix triggered" }
+            "prepare" in p || "next" in p -> { prepareNext(st); "Next track prepared" }
+            "sync" in p -> { syncStandby(); "Standby deck synced to active" }
+            "play" in p || "pause" in p -> {
+                val (active, _) = activeStandby(st)
+                if (active.mediaId != null) ai { controller.togglePlayPause(active.id) }
+                "Playback toggled"
+            }
+            "drum" in p -> { setAutoDrums(true); "Auto drums enabled" }
+            "fx" in p || "effect" in p -> { setAutoEffects(true); "Auto FX enabled" }
+            "help" in p || "commands" in p -> "Commands: start auto, assistant, stop, manual, mix now, next, prepare, more energy, calm, arm, sync, play/pause, drum off/on, fx off/on, afrobeats/club/edm/hip-hop/lounge/open"
+            else -> "Unknown command — say \"help\" for the command list"
         }
+        _ui.update { it.copy(lastAction = action, suggestions = (listOf(action) + it.suggestions).take(6)) }
+        logDecision("Command \"$prompt\": $action")
     }
 
     fun prepareNext(st: DjConsoleState = controller.state.value) {
@@ -239,6 +271,23 @@ class DjAiEngine(
 
     fun prepareSuggestedNext() {
         prepareNext(controller.state.value)
+    }
+
+    /** Beatmatch the standby deck to the active deck (real tempo control). */
+    fun syncStandby() {
+        val st = controller.state.value
+        val (active, standby) = activeStandby(st)
+        if (standby.mediaId == null) {
+            _ui.update { it.copy(status = "Cannot sync", activity = "Load a track on the standby deck first") }
+            return
+        }
+        if (active.bpm > 0f && standby.bpm > 0f) {
+            ai { controller.syncBpm(standby.id) }
+            _ui.update { it.copy(lastAction = "Synced Deck ${standby.id.name} to ${active.bpm.roundToInt()} BPM", activity = "Beatmatching Deck ${standby.id.name}") }
+            logDecision("Manual sync: Deck ${standby.id.name} → ${active.bpm.roundToInt()} BPM")
+        } else {
+            _ui.update { it.copy(status = "Cannot sync", activity = "Beat grids not available for both decks") }
+        }
     }
 
     fun applySuggestion() {
@@ -311,10 +360,23 @@ class DjAiEngine(
 
         if (uiState.mode == DjAiMode.ASSISTANT) {
             maybePrepStandby(st, active, standby, force = false)
+            // ARM MIX is a real one-shot here: once armed, the assistant fires the
+            // transition at the next good window instead of only changing status text.
+            if (uiState.armedAction.isNotBlank() && active.isPlaying && standby.mediaId != null) {
+                val rem = remainingMs(active)
+                val goodWindow = rem in 1..30_000L || isNearPhraseBoundary(active)
+                if (goodWindow) {
+                    _ui.update { it.copy(armedAction = "", lastAction = "Armed mix triggered") }
+                    logDecision("Armed mix triggered (assistant)")
+                    val flavor = chooseFlavor(uiState.personality, uiState.mixingIntensity)
+                    beginTransition(active.id, standby.id, flavor, st)
+                    return
+                }
+            }
             _ui.update {
                 it.copy(
                     status = "Assistant ready",
-                    activity = assistantHint(st, active, standby, next),
+                    activity = if (uiState.armedAction.isNotBlank()) "Armed: waiting for a good mix window" else assistantHint(st, active, standby, next),
                     preview = assistantPreview(st, active, standby, next),
                 )
             }
@@ -465,10 +527,11 @@ class DjAiEngine(
             _ui.update { it.copy(activity = "Beatmatching decks (${fromDeck.bpm.roundToInt()} → ${toDeck.bpm.roundToInt()} BPM)") }
             ai { controller.syncBpm(to) }
         }
+        val previousCurve = controller.state.value.crossfaderCurve
         ai { controller.setCrossfaderCurve(CrossfaderCurve.EQUAL_POWER) }
         if (from == DeckId.A) ai { controller.setCrossfader(-1f) } else ai { controller.setCrossfader(1f) }
         val dur = plannedDurationMs(_ui.value, flavor)
-        pendingTransition = PendingTransition(from, to, System.currentTimeMillis(), dur, flavor)
+        pendingTransition = PendingTransition(from, to, System.currentTimeMillis(), dur, flavor, previousCurve)
         _ui.update { it.copy(activity = "Performing transition ${from.name}→${to.name} (${flavor.label})", lastAction = "Transition: ${flavor.label}", plannedTransitionSec = 0, status = "Autonomous DJ active") }
         logDecision("Transition ${from.name}→${to.name}: ${flavor.label}")
         if (_ui.value.autoEffects) applyTransitionFxStart(to, from, flavor)
@@ -508,6 +571,7 @@ class DjAiEngine(
     }
 
     private fun finishTransition(tr: PendingTransition) {
+        ai { controller.setCrossfaderCurve(tr.previousCurve) }
         ai { controller.setCrossfader(if (tr.to == DeckId.A) -1f else 1f) }
         ai { controller.setFilter(tr.from, 0f) }
         ai { controller.setFilter(tr.to, 0f) }
@@ -578,11 +642,13 @@ class DjAiEngine(
         lastDrumAtMs = now
         _ui.update { it.copy(activity = "Performing drum fill (${uiState.personality.label})", lastAction = "Drum fill: ${pattern.joinToString { it.label }}") }
         logDecision("Drum fill (${uiState.personality.label})")
+        val gen = actionGeneration
         scope.launch {
             if (delayToBeat > 0) delay(delayToBeat)
             pattern.forEachIndexed { i, pad ->
                 if (i > 0) delay((beatMs / 2).coerceAtLeast(80L))
-                // only trigger if still in autonomous/assistant with drums enabled
+                // A queued fill must not play after a mode switch or manual takeover.
+                if (gen != actionGeneration) return@forEachIndexed
                 if (_ui.value.autoDrums && _ui.value.mode != DjAiMode.OFF) {
                     ai { controller.triggerSample(pad) }
                 }

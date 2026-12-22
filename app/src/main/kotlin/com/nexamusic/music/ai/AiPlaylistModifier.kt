@@ -145,7 +145,9 @@ object AiPlaylistModifier {
         val maxPosition = currentSongs.maxOfOrNull { it.map.position } ?: -1
 
         resolvedSongs.forEachIndexed { index, song ->
-            database.upsert(
+            // insert() uses OnConflictStrategy.IGNORE: a song already in the library keeps
+            // its play count, liked state and other metadata instead of being reset.
+            database.insert(
                 SongEntity(
                     id = song.id,
                     title = song.title,

@@ -449,7 +449,8 @@ object AiDjSetBuilder {
         result.orderedIds.forEachIndexed { index, id ->
             // The seed is already in the database; only insert its playlist mapping.
             result.songsById[id]?.let { item ->
-                database.upsert(
+                // IGNORE conflict: existing songs keep their play count / liked state.
+                database.insert(
                     SongEntity(
                         id = item.id,
                         title = item.title,

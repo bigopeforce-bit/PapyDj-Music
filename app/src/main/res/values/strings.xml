@@ -140,6 +140,10 @@
     <string name="delete_playlist_confirm">Do you really want to delete the playlist \"%s\"?</string>
     <string name="you_might_also_like">Related Playlist</string>
 
+    <!-- Search errors -->
+    <string name="search_error_title">Couldn't load results</string>
+    <string name="search_error_hint">Check your connection and try again.</string>
+
     <!-- Button -->
     <string name="retry">Retry</string>
     <string name="radio">Radio</string>

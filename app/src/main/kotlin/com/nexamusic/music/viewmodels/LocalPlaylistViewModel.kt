@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -117,7 +118,8 @@ constructor(
      */
     fun refresh() {
         viewModelScope.launch {
-            playlist.first { it != null }?.playlist?.browseId?.let { browseId ->
+            // firstOrNull so an unknown/deleted playlist id can't suspend this forever.
+            playlist.firstOrNull()?.playlist?.browseId?.let { browseId ->
                 syncUtils.syncPlaylist(browseId, playlistId)
             }
         }
