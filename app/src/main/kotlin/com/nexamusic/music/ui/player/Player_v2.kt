@@ -94,9 +94,7 @@ import com.nexamusic.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.nexamusic.music.ui.component.backdrop.backdrops.layerBackdrop
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.app.PictureInPictureParams
-import android.os.Build
 import android.util.Rational
-import androidx.compose.ui.platform.LocalContext
 import com.nexamusic.music.ui.component.heroFootLiveBlur
 import com.nexamusic.music.ui.component.HookPlaySummaryPill
 import com.nexamusic.music.ui.component.PlayerSliderTrack
