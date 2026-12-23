@@ -861,6 +861,12 @@ private fun PlayerV2Content(
                         .background(adaptivePrimary.copy(alpha = 0.3f))
                         .clickable { state.collapseSoft() }
                 )
+                com.nexamusic.music.ui.component.PapyDjLiveBrand(
+                    modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                    logoSize = 30.dp,
+                    showEdition = false,
+                    compact = true,
+                )
                 val partyViewModel: com.nexamusic.music.viewmodels.JamViewModel = androidx.hilt.navigation.compose.hiltViewModel()
                 val party by partyViewModel.session.collectAsStateWithLifecycle()
                 party?.let { PartyChip(it.code, it.members.size, adaptivePrimary) { state.collapseSoft(); navController.navigate("listen_together/party") } }

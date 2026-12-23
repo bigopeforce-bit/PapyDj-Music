@@ -49,7 +49,7 @@ private fun settingsLargeTitle(title: String): @Composable () -> Unit = {
     androidx.compose.foundation.layout.Column(
         modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 14.dp),
     ) {
-        PapyDjBrandLive(logoSize = 20.dp, showName = true)
+        PapyDjBrandLive(logoSize = 22.dp, showName = true)
         Spacer(Modifier.height(8.dp))
         Text(
             text = title,

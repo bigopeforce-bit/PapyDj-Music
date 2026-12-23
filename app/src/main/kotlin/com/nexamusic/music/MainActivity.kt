@@ -32,6 +32,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.nexamusic.music.constants.AppLanguageKey
 import com.nexamusic.music.constants.DisableScreenshotKey
+import com.nexamusic.music.constants.LyricsOnlyPipKey
 import com.nexamusic.music.constants.SYSTEM_DEFAULT
 import com.nexamusic.music.constants.StopMusicOnTaskClearKey
 import com.nexamusic.music.db.MusicDatabase
@@ -227,8 +228,9 @@ class MainActivity : ComponentActivity() {
         if (isInPictureInPictureMode) return
         val playing = playerConnection?.isPlaying?.value == true
         if (!playing) return
+        val lyricsOnly = dataStore.get(LyricsOnlyPipKey, false)
         val params = PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(16, 9))
+            .setAspectRatio(Rational(if (lyricsOnly) 18 else 16, if (lyricsOnly) 9 else 9))
             .build()
         runCatching { enterPictureInPictureMode(params) }
     }

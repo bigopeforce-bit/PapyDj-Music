@@ -61,6 +61,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.app.PictureInPictureModeChangedInfo
+import androidx.core.util.Consumer
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,6 +108,7 @@ import com.nexamusic.music.constants.MiniPlayerHeight
 import com.nexamusic.music.constants.NavigationBarAnimationSpec
 import com.nexamusic.music.constants.NavigationBarHeight
 import com.nexamusic.music.constants.PureBlackKey
+import com.nexamusic.music.constants.LyricsOnlyPipKey
 import com.nexamusic.music.constants.PlayerBackgroundStyle
 import com.nexamusic.music.constants.PlayerBackgroundStyleKey
 import com.nexamusic.music.constants.SelectedThemeColorKey
@@ -401,6 +405,14 @@ internal fun AppRootContent(
             val search = rememberAppSearchController(navController, database, localOnlyMode, activity.lifecycleScope)
             val (query, onQueryChange) = search.query
             var searchKeyboardActive by search.keyboardActive
+            val lyricsOnlyPip by rememberPreference(LyricsOnlyPipKey, defaultValue = false)
+            var inPictureInPicture by remember { mutableStateOf(activity.isInPictureInPictureMode) }
+            DisposableEffect(activity) {
+                val componentActivity = activity as? ComponentActivity
+                val listener = Consumer<PictureInPictureModeChangedInfo> { info -> inPictureInPicture = info.isInPictureInPictureMode }
+                componentActivity?.addOnPictureInPictureModeChangedListener(listener)
+                onDispose { componentActivity?.removeOnPictureInPictureModeChangedListener(listener) }
+            }
 
             val currentRoute by remember {
                 derivedStateOf { navBackStackEntry?.destination?.route }
@@ -1186,6 +1198,13 @@ internal fun AppRootContent(
                                 )
                             }
 
+                            if (inPictureInPicture && lyricsOnlyPip) {
+                                com.nexamusic.music.ui.component.LyricsOnlyPipOverlay(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .zIndex(99f)
+                                )
+                            } else {
                             Box(
                                 modifier = Modifier.zIndex(if (playerAboveBars) 1f else 0f),
                             ) {
@@ -1259,6 +1278,7 @@ internal fun AppRootContent(
 
                                         }
                                 )
+                            }
                             }
                             }
                         }

@@ -590,38 +590,15 @@ fun HomeScreen(
 
                     if (selectedChip == null) {
                         item(key = "black_diamond_brand", contentType = "black_diamond_brand") {
-                            Row(
+                            com.nexamusic.music.ui.component.PapyDjLiveBrand(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp, vertical = 4.dp)
                                     .animateItem(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.papydj_brand_logo),
-                                    contentDescription = "PapyDj logo",
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(ContinuousRoundedRectangle(14.dp)),
-                                    contentScale = ContentScale.Crop,
-                                )
-                                Column {
-                                    Text(
-                                        text = "PAPYDJ",
-                                        style = AppTheme.typography.headlineMedium.copy(
-                                            fontWeight = FontWeight.Black,
-                                            letterSpacing = 1.sp,
-                                        ),
-                                        color = com.nexamusic.music.ui.theme.AppleTokens.AccentGold,
-                                    )
-                                    Text(
-                                        text = "BLACK DIAMOND EDITION",
-                                        style = AppTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
-                                        color = com.nexamusic.music.ui.theme.AppleTokens.AccentRed.copy(alpha = 0.9f),
-                                    )
-                                }
-                            }
+                                logoSize = 52.dp,
+                                showEdition = true,
+                                compact = false,
+                            )
                         }
                     }
 

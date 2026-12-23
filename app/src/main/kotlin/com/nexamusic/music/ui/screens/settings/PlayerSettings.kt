@@ -34,6 +34,7 @@ import com.nexamusic.music.constants.EnableGoogleCastKey
 import com.nexamusic.music.constants.KeepScreenOn
 import com.nexamusic.music.constants.PauseOnMute
 import com.nexamusic.music.constants.PersistentQueueKey
+import com.nexamusic.music.constants.LyricsOnlyPipKey
 import com.nexamusic.music.constants.RememberShuffleAndRepeatKey
 import com.nexamusic.music.constants.ResumeOnBluetoothConnectKey
 import com.nexamusic.music.constants.SimilarContent
@@ -116,6 +117,10 @@ fun PlayerSettings(
     )
     val (keepScreenOn, onKeepScreenOnChange) = rememberPreference(
         KeepScreenOn,
+        defaultValue = false
+    )
+    val (lyricsOnlyPip, onLyricsOnlyPipChange) = rememberPreference(
+        LyricsOnlyPipKey,
         defaultValue = false
     )
     var showAudioQualityDialog by remember {
@@ -301,6 +306,26 @@ fun PlayerSettings(
                                 )
                             },
                             onClick = { onAutoSkipNextOnErrorChange(!autoSkipNextOnError) }
+                        )
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(27.dp))
+
+                IosSettingsGroup(
+                    title = "Lyrics & mini player",
+                    items = listOf(
+                        IosSettingsItem(
+                            icon = painterResource(R.drawable.lyrics),
+                            title = { Text("Lyrics-only when minimized") },
+                            description = { Text("When you leave the app while music plays, show only the lyrics words in picture-in-picture (no controls/artwork).") },
+                            trailingContent = {
+                                Switch(
+                                    checked = lyricsOnlyPip,
+                                    onCheckedChange = onLyricsOnlyPipChange
+                                )
+                            },
+                            onClick = { onLyricsOnlyPipChange(!lyricsOnlyPip) }
                         )
                     )
                 )

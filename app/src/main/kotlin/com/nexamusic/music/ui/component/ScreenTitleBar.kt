@@ -69,6 +69,15 @@ fun LargeScreenTitle(
         AppTheme.colorScheme.onSurface
     }
 
+    PapyDjLiveBrand(
+        modifier = Modifier
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+            .padding(start = AppleTokens.Gutter, end = AppleTokens.Gutter, top = 8.dp),
+        logoSize = 34.dp,
+        showEdition = false,
+        compact = true,
+    )
+
     Text(
         text = title,
         style = AppTheme.typography.headlineLarge,
@@ -78,7 +87,7 @@ fun LargeScreenTitle(
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = AppleTokens.Gutter, vertical = 24.dp),
+            .padding(horizontal = AppleTokens.Gutter, vertical = 16.dp),
     )
 }
 
