@@ -78,15 +78,10 @@ class DjAiEngine(
     fun setMode(mode: DjAiMode) {
         val leavingAutonomous = _ui.value.mode == DjAiMode.AUTONOMOUS && mode != DjAiMode.AUTONOMOUS
         if (leavingAutonomous) {
-            // Cancel any delayed one-shot and undo a half-finished mix before the
-            // mode changes, so switching decks mid-mix never leaves AI artifacts.
+            // Cancel delayed actions and restore the exact mixer state captured when
+            // the current transition began before handing the console back to the DJ.
             actionGeneration++
-            val tr = pendingTransition
-            if (tr != null) {
-                runCatching { clearTransitionFx(tr.to, tr.from, tr.flavor) }
-                runCatching { ai { controller.setCrossfaderCurve(tr.previousCurve) } }
-            }
-            pendingTransition = null
+            cleanupAiArtifacts()
         }
         when (mode) {
             DjAiMode.OFF -> {
