@@ -1,0 +1,66 @@
+name: AI DJ Branch Validation
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches:
+      - feature/autonomous-ai-dj-hardening
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-dj-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-validation:
+    name: AI DJ unit tests and debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Run Universal GMS debug unit tests
+        run: ./gradlew :app:testUniversalGmsDebugUnitTest --no-configuration-cache --console=plain --warning-mode summary
+
+      - name: Create CI debug signing keystore
+        if: always()
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build Universal GMS debug APK
+        id: apk_build
+        if: always()
+        run: ./gradlew :app:assembleUniversalGmsDebug --no-configuration-cache --console=plain --warning-mode summary
+
+      - name: Upload Universal GMS debug APK
+        if: always() && steps.apk_build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PapyDJ-Universal-GMS-Debug-APK
+          path: app/build/outputs/apk/universalGms/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

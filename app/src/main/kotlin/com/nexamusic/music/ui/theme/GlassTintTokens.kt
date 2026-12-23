@@ -20,12 +20,12 @@ object GlassTintTokens {
 
     // §3.3. Neutral Tint Tokens (Fallback / non-hero screens)
     // Dark: the white lift is carried by the glass base below (measured), not a second wash.
-    val TintNeutralDark = Color(0xFFEBEBF5).copy(alpha = 0f)
+    val TintNeutralDark = Color(0xFFEBEBF5).copy(alpha = 0.06f)
     val TintNeutralLight = Color(0xFF3C3C43).copy(alpha = 0.05f)  // rgba(60, 60, 67, 0.05)
 
     // §3.2. Hero Tint Opacity (+10 percentage points over baseline)
     // iOS 26/27 glass is not tinted by the page it floats over (dark): measured 0 on artist pages.
-    const val HeroTintOpacityDark = 0f
+    const val HeroTintOpacityDark = 0.30f
     const val HeroTintOpacityLight = 0.25f // was 0.15, +10% -> 0.25
 
     // §4.4. Accent Selected Red Tokens (iOS systemRed)

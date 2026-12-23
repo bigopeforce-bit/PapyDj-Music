@@ -105,7 +105,7 @@ object Motion {
      * [appear], but for the leaving half of a transition that predictive back can
      * gesture-scrub.
      */
-    const val AppearExitMillis = 260
+    const val AppearExitMillis = 240
 
     fun <T> appearExit(): FiniteAnimationSpec<T> = tween(AppearExitMillis, easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f))
 
