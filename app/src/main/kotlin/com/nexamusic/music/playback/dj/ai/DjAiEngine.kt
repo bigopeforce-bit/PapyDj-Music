@@ -59,6 +59,14 @@ class DjAiEngine(
         val flavor: TransitionFlavor,
         val previousCurve: CrossfaderCurve = CrossfaderCurve.EQUAL_POWER,
         val previousCrossfader: Float = 0f,
+        val previousFromLow: Float = 0f,
+        val previousFromMid: Float = 0f,
+        val previousFromHigh: Float = 0f,
+        val previousFromFilter: Float = 0f,
+        val previousToLow: Float = 0f,
+        val previousToMid: Float = 0f,
+        val previousToHigh: Float = 0f,
+        val previousToFilter: Float = 0f,
     )
 
     /** Effects enabled by this AI engine, never effects that were already active. */
@@ -199,14 +207,9 @@ class DjAiEngine(
             runCatching { ai { controller.setCrossfaderCurve(tr.previousCurve) } }
             runCatching { ai { controller.setCrossfader(tr.previousCrossfader) } }
         }
-        for (id in listOf(DeckId.A, DeckId.B)) {
-            runCatching {
-                ai {
-                    controller.setFilter(id, 0f)
-                    controller.setEq(id, 0f, 0f, 0f)
-                }
-            }
-        }
+        // Restore the exact EQ/filter state captured before the transition. If no
+        // transition is pending, leave the DJ's current mixer settings untouched.
+        if (tr != null) restoreTransitionDeckState(tr)
         // Remove only effects that this engine enabled; preserve pre-existing user FX.
         listOf(DeckId.A, DeckId.B).forEach { id ->
             aiOwnedEffects[id]?.toList()?.forEach { effect ->
@@ -219,14 +222,23 @@ class DjAiEngine(
         pendingTransition = null
     }
 
+    private fun restoreTransitionDeckState(tr: PendingTransition) {
+        runCatching {
+            ai {
+                controller.setEq(tr.from, tr.previousFromLow, tr.previousFromMid, tr.previousFromHigh)
+                controller.setFilter(tr.from, tr.previousFromFilter)
+                controller.setEq(tr.to, tr.previousToLow, tr.previousToMid, tr.previousToHigh)
+                controller.setFilter(tr.to, tr.previousToFilter)
+            }
+        }
+    }
+
     private fun cancelPendingTransition(reason: String) {
         val tr = pendingTransition ?: return
         runCatching { clearTransitionFx(tr.to, tr.from, tr.flavor) }
         runCatching { ai { controller.setCrossfaderCurve(tr.previousCurve) } }
         runCatching { ai { controller.setCrossfader(tr.previousCrossfader) } }
-        listOf(tr.from, tr.to).forEach { id ->
-            runCatching { ai { controller.setFilter(id, 0f); controller.setEq(id, 0f, 0f, 0f) } }
-        }
+        restoreTransitionDeckState(tr)
         pendingTransition = null
         actionGeneration++
         _ui.update { it.copy(plannedTransitionSec = null, activity = reason, lastAction = "Transition cancelled") }
@@ -662,7 +674,11 @@ class DjAiEngine(
         ai { controller.setCrossfaderCurve(CrossfaderCurve.EQUAL_POWER) }
         if (from == DeckId.A) ai { controller.setCrossfader(-1f) } else ai { controller.setCrossfader(1f) }
         val dur = plannedDurationMs(_ui.value, flavor)
-        pendingTransition = PendingTransition(from, to, System.currentTimeMillis(), dur, flavor, previousCurve, previousCrossfader)
+        pendingTransition = PendingTransition(
+            from, to, System.currentTimeMillis(), dur, flavor, previousCurve, previousCrossfader,
+            fromDeck.eqLowDb, fromDeck.eqMidDb, fromDeck.eqHighDb, fromDeck.filterPosition,
+            toDeck.eqLowDb, toDeck.eqMidDb, toDeck.eqHighDb, toDeck.filterPosition,
+        )
         _ui.update { it.copy(activity = "Performing transition ${from.name}→${to.name} (${flavor.label})", lastAction = "Transition: ${flavor.label}", plannedTransitionSec = 0, status = "Autonomous DJ active") }
         logDecision("Transition ${from.name}→${to.name}: ${flavor.label}")
         if (_ui.value.autoEffects) applyTransitionFxStart(to, from, flavor)
