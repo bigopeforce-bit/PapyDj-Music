@@ -43,6 +43,7 @@ import com.nexamusic.music.playback.PlaybackServiceConnector
 import com.nexamusic.music.playback.PlayerConnection
 import com.nexamusic.music.utils.SyncUtils
 import com.nexamusic.music.utils.dataStore
+import com.nexamusic.music.utils.get
 import com.nexamusic.music.utils.setAppLocale
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
