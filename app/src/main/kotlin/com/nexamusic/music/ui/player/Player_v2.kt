@@ -523,7 +523,7 @@ private fun PlayerV2Content(
         PlayerMorph.stayInPlace = false
         onDispose { PlayerMorph.stayInPlace = false }
     }
-    val heroVideoFrame = remember(canvasVideo) { mutableIntStateOf(0) }
+    val heroVideoFrame = com.nexamusic.music.ui.component.rememberHeroFrameTicker()
     val selectedBackground by rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.GRADIENT)
     // Hero owns its artwork gradient. Squared follows the same background choice
     // as Player.kt, including contrast on static and custom gradient backgrounds.
@@ -1196,7 +1196,7 @@ private fun PlayerV2Content(
                                             // from this art's own bottom-edge colour.
                                             .then(if (isHeroLook && isWidePlayerLayout) Modifier.heroSideLiveBlur()
                                                 else if (isHeroLook) Modifier.heroFootLiveBlur(boxExtent = 1f,
-                                                videoFrame = { heroVideoFrame.intValue }) else Modifier)
+                                                videoFrame = { heroVideoFrame.frame.intValue }) else Modifier)
                                     ) {
                                         ThumbnailImage(
                                             artworkUri = artworkMetadata?.thumbnailUrl?.resize(1200, 1200),
@@ -1213,7 +1213,7 @@ private fun PlayerV2Content(
                                         CanvasVideoSurface(
                                             controller = canvasVideo,
                                             modifier = Modifier.fillMaxSize(),
-                                            onFrame = if (isHeroLook) ({ heroVideoFrame.intValue++ }) else null,
+                                            onFrame = if (isHeroLook) ({ heroVideoFrame.onFrame() }) else null,
                                         )
                                     }
                                     }

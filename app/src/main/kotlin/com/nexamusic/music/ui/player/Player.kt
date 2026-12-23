@@ -409,7 +409,8 @@ fun BottomSheetPlayer(
     val powerSaverActive = remember {
         context.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode ?: false
     }
-    val enableCanvas = if (dataSaverEnabled || powerSaverActive) false else enableCanvasPref
+    val thermalReduced by com.nexamusic.music.utils.ThermalGuard.reducedState()
+    val enableCanvas = if (dataSaverEnabled || powerSaverActive || thermalReduced) false else enableCanvasPref
     val (canvasSource) = rememberEnumPreference(CanvasSourceKey, defaultValue = CanvasSource.AUTO)
 
     val shouldUseDarkButtonColors = remember(playerBackground, useDarkTheme) {
@@ -1268,7 +1269,7 @@ fun BottomSheetPlayer(
                                     // and drawWithContent re-runs every draw pass -- unremembered,
                                     // this rebuilt it every frame the hero redraws (drag, fades).
                                     val heroFadeBrush = remember { com.nexamusic.music.ui.component.heroFadeOutBrush() }
-                                    val heroVideoFrame = remember { mutableIntStateOf(0) }
+                                    val heroVideoFrame = com.nexamusic.music.ui.component.rememberHeroFrameTicker()
                                     if (!useAppleMusicPlayer) Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1284,7 +1285,7 @@ fun BottomSheetPlayer(
                                                     blendMode = BlendMode.DstIn
                                                 )
                                             }
-                                            .heroFootLiveBlur(boxExtent = 1f, videoFrame = { heroVideoFrame.intValue })
+                                            .heroFootLiveBlur(boxExtent = 1f, videoFrame = { heroVideoFrame.frame.intValue })
                                     ) {
                                         AsyncImage(
                                             model = ImageRequest.Builder(context)
@@ -1317,7 +1318,7 @@ fun BottomSheetPlayer(
                                                 },
                                                 modifier = Modifier.fillMaxSize(),
                                                 loopClock = videoLoopClock,
-                                                onFrame = { heroVideoFrame.intValue++ },
+                                                onFrame = { heroVideoFrame.onFrame() },
                                             )
                                         }
                                     }

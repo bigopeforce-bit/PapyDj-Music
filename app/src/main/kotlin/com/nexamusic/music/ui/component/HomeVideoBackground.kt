@@ -56,6 +56,7 @@ fun BoxScope.HomeVideoBackground(
     withGradient: Boolean = false,
 ) {
     val context = LocalContext.current
+    val thermalReduced by com.nexamusic.music.utils.ThermalGuard.reducedState()
     var isReady by remember(path) { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -82,9 +83,10 @@ fun BoxScope.HomeVideoBackground(
         }
     }
 
-    LaunchedEffect(inForeground) {
-        if (exoPlayer.playWhenReady != inForeground) {
-            exoPlayer.playWhenReady = inForeground
+    val shouldPlay = inForeground && !thermalReduced
+    LaunchedEffect(shouldPlay) {
+        if (exoPlayer.playWhenReady != shouldPlay) {
+            exoPlayer.playWhenReady = shouldPlay
         }
     }
 
@@ -134,7 +136,7 @@ fun BoxScope.HomeVideoBackground(
                 scaleX = overscan
                 scaleY = overscan
             }
-            .blur(blur.dp),
+            .then(if (thermalReduced || blur <= 0f) Modifier else Modifier.blur(blur.dp)),
     )
     Box(
         modifier = Modifier

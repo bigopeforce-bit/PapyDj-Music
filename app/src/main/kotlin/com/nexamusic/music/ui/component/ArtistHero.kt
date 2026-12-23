@@ -413,6 +413,28 @@ internal fun Modifier.heroLiveBlur(
 fun Modifier.heroFootLiveBlur(boxExtent: Float, videoFrame: () -> Int = { 0 }): Modifier =
     heroLiveBlur(enabled = true, progress = { 0f }, sideFromHeight = boxExtent, videoFrame = videoFrame)
 
+/**
+ * Throttles live-video invalidation of the two-pass hero blur shader. A soft foot
+ * blur does not need 60 shader passes a second; stepping down further when the
+ * phone is warm keeps the player cool without freezing the visual.
+ */
+internal class HeroFrameTicker {
+    val frame = androidx.compose.runtime.mutableIntStateOf(0)
+    private var lastMs = 0L
+
+    fun onFrame() {
+        val now = android.os.SystemClock.uptimeMillis()
+        val minGapMs = if (com.nexamusic.music.utils.ThermalGuard.reducedState().value) 250L else 80L
+        if (now - lastMs >= minGapMs) {
+            lastMs = now
+            frame.intValue++
+        }
+    }
+}
+
+@Composable
+internal fun rememberHeroFrameTicker(): HeroFrameTicker = remember { HeroFrameTicker() }
+
 internal data class HeroBlurElement(
     val progress: () -> Float,
     val sideFromHeight: Float,

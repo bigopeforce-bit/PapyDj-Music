@@ -207,6 +207,8 @@ import com.nexamusic.music.constants.TopBarBlurStyle
 import com.nexamusic.music.constants.TopBarBlurStyleKey
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -333,8 +335,16 @@ internal fun AppRootContent(
             val glassConfigState = rememberGlassConfigState(artworkChromeDark)
             val glassEffectConfig = glassConfigState.config
             val darkGlassEffectConfig = rememberGlassConfigState(artworkChromeDark = true).config
-            // Gate backdrop capture once for devices that cannot render glass.
+            // Gate backdrop capture once for devices that cannot render glass,
+            // and whenever the phone is warm or in Battery Saver.
             val glassAllowed = isGlassAllowed()
+            val thermalReduced by com.nexamusic.music.utils.ThermalGuard.reducedState()
+            LaunchedEffect(activity) {
+                while (isActive) {
+                    com.nexamusic.music.utils.ThermalGuard.shouldReduceHeavyEffects(activity)
+                    delay(8_000L)
+                }
+            }
 
             // Share one blurred backdrop across glass surfaces to avoid duplicate effect passes.
             val glassPoolBackdrop = rememberGlassPool()
@@ -356,7 +366,7 @@ internal fun AppRootContent(
                 glassAllowed,
                 glassEffectConfig.anyComponentEnabled,
             ) {
-                if (USE_SHARED_GLASS_POOL && glassAllowed && glassEffectConfig.anyComponentEnabled) {
+                if (USE_SHARED_GLASS_POOL && glassAllowed && !thermalReduced && glassEffectConfig.anyComponentEnabled) {
                     PooledGlass(
                         backdrop = glassPoolBackdrop,
                         blurRadiusDp = glassEffectConfig.blurRadius,

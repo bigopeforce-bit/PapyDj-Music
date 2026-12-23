@@ -47,6 +47,7 @@ import com.nexamusic.music.utils.dataStore
 import com.nexamusic.music.utils.get
 import com.nexamusic.music.utils.setAppLocale
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private var activityStarted = false
     private var stopMusicOnTaskClear = false
     private var pendingPlaybackBind: Runnable? = null
+    private var pipSyncJob: kotlinx.coroutines.Job? = null
 
     override fun onStart() {
         super.onStart()
@@ -123,12 +125,15 @@ class MainActivity : ComponentActivity() {
         // The service promotes itself when bound, so bind only while this activity is visible.
         playbackServiceConnector.bind(this, lifecycleScope) { connection ->
             playerConnection = connection
-            lifecycleScope.launch {
-                connection.isPlaying
-                    .distinctUntilChanged()
-                    .collectLatest { playing ->
-                        syncPictureInPictureParams(playing)
-                    }
+            pipSyncJob?.cancel()
+            val activeConnection = connection ?: run {
+                syncPictureInPictureParams(false)
+                return@bind
+            }
+            pipSyncJob = lifecycleScope.launch {
+                activeConnection.isPlaying.collect { playing ->
+                    syncPictureInPictureParams(playing)
+                }
             }
         }
     }

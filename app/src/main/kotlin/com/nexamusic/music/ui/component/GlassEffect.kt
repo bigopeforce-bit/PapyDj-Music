@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nexamusic.music.ui.ios.compat.AppTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.foundation.background
@@ -316,6 +317,7 @@ fun Modifier.liquidGlass(
         !config.chromaticAberration
     val backdrop = if (usePool) pool.backdrop else LocalAppBackdrop.current
     val density = LocalDensity.current
+    val thermalReduced by com.nexamusic.music.utils.ThermalGuard.reducedState()
     // The pool is already blurred, so its sample is taken at full surface resolution --
     // there is nothing left for a reduced capture to save, and the lens reads sharper.
     val resolutionScale = if (usePool) 1f else backdropScale.coerceIn(0.05f, 1f)
@@ -360,7 +362,7 @@ fun Modifier.liquidGlass(
     val animBaseColor = androidx.compose.animation.animateColorAsState(baseSurfaceColor.copy(alpha = baseSurfaceOpacity), glassFade, label = "glassBase")
     val animTintColor = androidx.compose.animation.animateColorAsState(tintColor.copy(alpha = effectiveTintAlpha), glassFade, label = "glassTint")
 
-    if (shouldUseTranslucentGlassFallback(config.style, isRenderEffectSupported())) {
+    if (thermalReduced || shouldUseTranslucentGlassFallback(config.style, isRenderEffectSupported())) {
         return this
             .clip(shape)
             .background(baseSurfaceColor.copy(alpha = baseSurfaceOpacity))

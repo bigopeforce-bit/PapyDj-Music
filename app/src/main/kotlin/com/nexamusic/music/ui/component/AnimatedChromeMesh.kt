@@ -70,7 +70,12 @@ internal fun rememberMeshPhase(visible: State<Boolean>, paused: () -> Boolean): 
                 var lastUpdate = withFrameNanos { it }
                 while (currentCoroutineContext().isActive) {
                     val frame = withFrameNanos { it }
-                    if (frame - lastUpdate >= MeshFrameIntervalNanos) {
+                    val minInterval = if (com.nexamusic.music.utils.ThermalGuard.reducedState().value) {
+                        ThermalMeshFrameIntervalNanos
+                    } else {
+                        MeshFrameIntervalNanos
+                    }
+                    if (frame - lastUpdate >= minInterval) {
                         val elapsedSeconds = ((frame - lastUpdate) / 1_000_000_000f)
                             .coerceAtMost(0.1f)
                         val scale = durationScale?.scaleFactor ?: 1f
@@ -160,7 +165,8 @@ fun AnimatedChromeMesh(
     )
 }
 
-private const val MeshFrameIntervalNanos = 33_000_000L
+private const val MeshFrameIntervalNanos = 50_000_000L
+private const val ThermalMeshFrameIntervalNanos = 125_000_000L
 private val MeshCycleRadians = (2 * PI).toFloat()
 private val MeshRadiansPerSecond = MeshCycleRadians / 32f
 private val MeshAnchors = floatArrayOf(0.12f, 0.5f, 0.88f)

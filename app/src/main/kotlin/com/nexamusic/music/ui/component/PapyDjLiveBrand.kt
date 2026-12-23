@@ -1,11 +1,5 @@
 package com.nexamusic.music.ui.component
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,9 +7,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
@@ -27,11 +25,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.nexamusic.music.R
+import com.nexamusic.music.constants.ReduceDynamicBlurKey
 import com.nexamusic.music.ui.ios.compat.Text
 import com.nexamusic.music.ui.ios.compat.AppTheme
 import com.nexamusic.music.ui.theme.AppleTokens
+import com.nexamusic.music.utils.ThermalGuard
+import com.nexamusic.music.utils.rememberPreference
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlin.math.PI
+import kotlin.math.sin
 
+/**
+ * Live PAPYDJ logo/name animation shared by Home, player, and large titles.
+ *
+ * One throttled phase drives the logo pulse, gold glow, floating shift and the
+ * gold/red name shimmer. Values are read inside draw/graphicsLayer lambdas so
+ * animation never recomposes the composable, and the frame rate steps down when
+ * the phone warms up or Battery Saver is on.
+ */
 @Composable
 fun PapyDjLiveBrand(
     modifier: Modifier = Modifier,
@@ -39,25 +55,32 @@ fun PapyDjLiveBrand(
     showEdition: Boolean = true,
     compact: Boolean = false,
 ) {
-    val t = rememberInfiniteTransition(label = "papybrand")
-    val pulse by t.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Reverse),
-        label = "pulse",
-    )
-    val glow by t.animateFloat(
-        initialValue = 0.18f,
-        targetValue = 0.55f,
-        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Reverse),
-        label = "glow",
-    )
-    val shift by t.animateFloat(
-        initialValue = -18f,
-        targetValue = 18f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse),
-        label = "shift",
-    )
+    val (reduceMotion) = rememberPreference(ReduceDynamicBlurKey, false)
+    val motionFrozen = LocalAppMotionFrozen.current.value
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val phase = remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(lifecycleOwner, motionFrozen, reduceMotion) {
+        if (reduceMotion || motionFrozen) return@LaunchedEffect
+        val scale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+        if (scale <= 0f) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastFrame = withFrameNanos { it }
+            while (currentCoroutineContext().isActive) {
+                val frame = withFrameNanos { it }
+                val minInterval = if (ThermalGuard.reducedState().value) {
+                    BrandThermalFrameIntervalNanos
+                } else {
+                    BrandFrameIntervalNanos
+                }
+                if (frame - lastFrame < minInterval) continue
+                val dt = ((frame - lastFrame) / 1_000_000_000f).coerceAtMost(0.25f) / scale
+                phase.floatValue = (phase.floatValue + dt) % 3600f
+                lastFrame = frame
+            }
+        }
+    }
+
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -69,10 +92,11 @@ fun PapyDjLiveBrand(
             modifier = Modifier
                 .size(logoSize)
                 .graphicsLayer {
+                    val p = phase.floatValue
+                    val pulse = brandPulse(p)
                     scaleX = pulse
                     scaleY = pulse
-                    translationY = shift * 0.15f
-                    shadowElevation = 18f
+                    translationY = brandShift(p) * 0.15f
                     shape = RoundedCornerShape(logoSize * 0.28f)
                     clip = true
                 }
@@ -80,7 +104,10 @@ fun PapyDjLiveBrand(
                 .drawBehind {
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(AppleTokens.AccentGold.copy(alpha = glow), Color.Transparent)
+                            colors = listOf(
+                                AppleTokens.AccentGold.copy(alpha = brandGlow(phase.floatValue)),
+                                Color.Transparent,
+                            ),
                         ),
                         radius = size.minDimension * 0.95f,
                     )
@@ -95,13 +122,18 @@ fun PapyDjLiveBrand(
                     letterSpacing = 1.sp,
                 ),
                 color = AppleTokens.AccentGold,
-                modifier = Modifier.graphicsLayer { alpha = 0.88f + (glow * 0.25f) }
+                modifier = Modifier.graphicsLayer {
+                    alpha = (0.88f + brandGlow(phase.floatValue) * 0.25f).coerceIn(0f, 1f)
+                },
             )
             if (showEdition) {
                 Text(
                     text = "BLACK DIAMOND EDITION",
                     style = AppTheme.typography.labelSmall.copy(letterSpacing = if (compact) 1.2.sp else 2.sp),
-                    color = AppleTokens.AccentRed.copy(alpha = 0.75f + glow * 0.35f),
+                    color = AppleTokens.AccentRed,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = (0.75f + brandGlow(phase.floatValue) * 0.35f).coerceIn(0f, 1f)
+                    },
                 )
             }
         }
@@ -119,3 +151,11 @@ fun PapyDjBrandLive(
         compact = true,
     )
 }
+
+private const val BrandFrameIntervalNanos = 50_000_000L
+private const val BrandThermalFrameIntervalNanos = 125_000_000L
+private val BrandTau = (2 * PI).toFloat()
+
+private fun brandPulse(phase: Float): Float = 1.01f + 0.05f * sin(phase * BrandTau / 1.8f)
+private fun brandGlow(phase: Float): Float = 0.365f + 0.185f * sin(phase * BrandTau / 1.6f)
+private fun brandShift(phase: Float): Float = 18f * sin(phase * BrandTau / 2.6f)

@@ -168,7 +168,12 @@ fun ArtworkMeshBackground(
                     previousFrame = 0L
                     continue
                 }
-                if (frame - lastRendered < 33_000_000L) continue
+                val minInterval = if (com.nexamusic.music.utils.ThermalGuard.reducedState().value) {
+                    125_000_000L
+                } else {
+                    50_000_000L
+                }
+                if (frame - lastRendered < minInterval) continue
                 val elapsed = if (previousFrame == 0L) 0f else ((frame - previousFrame) / 1_000_000_000f).coerceIn(0f, .1f)
                 previousFrame = frame
                 lastRendered = frame

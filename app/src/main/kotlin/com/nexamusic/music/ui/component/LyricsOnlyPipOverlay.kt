@@ -35,10 +35,11 @@ fun LyricsOnlyPipOverlay(
     val isPlaying by playerConnection.isPlaying.collectAsState()
     var position by remember { mutableLongStateOf(playerConnection.player.currentPosition) }
 
-    LaunchedEffect(isPlaying, mediaMetadata?.id) {
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
         while (isActive) {
             position = playerConnection.player.currentPosition
-            delay(250)
+            delay(500)
         }
     }
 

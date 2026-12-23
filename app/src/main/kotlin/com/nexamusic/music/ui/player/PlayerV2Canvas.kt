@@ -244,7 +244,11 @@ class CanvasVideoController internal constructor(
         fadeInJob = scope.launch { fade.animateTo(1f, tween(VIDEO_FADE_IN_MS, easing = SeamlessEasing)) }
         val id = loadingMediaId ?: return
         if (loadingVideoStream != null) {
-            if (liveSampleJob?.isActive != true) liveSampleJob = scope.launch { sampleLiveCanvasVideoLook(id) { boundTexture } }
+            if (!com.nexamusic.music.utils.ThermalGuard.reducedState().value &&
+                liveSampleJob?.isActive != true
+            ) {
+                liveSampleJob = scope.launch { sampleLiveCanvasVideoLook(id) { boundTexture } }
+            }
         } else {
             scope.launch { sampleCanvasVideoLook(id) { boundTexture } }
         }
@@ -461,7 +465,10 @@ fun rememberCanvasVideoController(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val shouldPlay = isPlaying && inForeground
+    val thermalReduced by com.nexamusic.music.utils.ThermalGuard.reducedState()
+    // Decorative canvas video is the largest single power draw in the player; when the
+    // phone warms up, keep the artwork and music but stop decoding the video loop.
+    val shouldPlay = isPlaying && inForeground && !thermalReduced
     LaunchedEffect(shouldPlay) { controller.exoPlayer.playWhenReady = shouldPlay }
 
     val enableCanvas by rememberPreference(CanvasThumbnailAnimationKey, defaultValue = true)
