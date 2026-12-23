@@ -108,6 +108,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     @Synchronized
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         pendingFormat = inputAudioFormat
+        applyFormat()
         return inputAudioFormat
     }
 
