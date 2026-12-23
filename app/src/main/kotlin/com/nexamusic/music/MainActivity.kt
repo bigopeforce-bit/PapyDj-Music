@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.util.Rational
 import android.view.View
 import android.view.WindowManager
@@ -122,6 +123,13 @@ class MainActivity : ComponentActivity() {
         // The service promotes itself when bound, so bind only while this activity is visible.
         playbackServiceConnector.bind(this, lifecycleScope) { connection ->
             playerConnection = connection
+            lifecycleScope.launch {
+                connection.isPlaying
+                    .distinctUntilChanged()
+                    .collectLatest { playing ->
+                        syncPictureInPictureParams(playing)
+                    }
+            }
         }
     }
 
@@ -213,6 +221,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
         }
+
+        lifecycleScope.launch {
+            dataStore.data
+                .map { it[LyricsOnlyPipKey] ?: false }
+                .distinctUntilChanged()
+                .collectLatest {
+                    syncPictureInPictureParams(playerConnection?.isPlaying?.value == true)
+                }
+        }
     }
 
     internal val deepLinkRouter by lazy {
@@ -224,15 +241,34 @@ class MainActivity : ComponentActivity() {
         maybeEnterPictureInPicture()
     }
 
+    private fun pictureInPictureParams(playing: Boolean): PictureInPictureParams {
+        val lyricsOnly = dataStore.get(LyricsOnlyPipKey, false)
+        val builder = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(if (lyricsOnly) 18 else 16, 9))
+            .setSeamlessResizeEnabled(false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(playing)
+        }
+        return builder.build()
+    }
+
+    private fun syncPictureInPictureParams(playing: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isInPictureInPictureMode) return
+        runCatching { setPictureInPictureParams(pictureInPictureParams(playing)) }
+    }
+
     private fun maybeEnterPictureInPicture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (isInPictureInPictureMode) return
         val playing = playerConnection?.isPlaying?.value == true
+        Log.d("PapyDjPiP", "onUserLeaveHint playing=$playing conn=${playerConnection != null}")
         if (!playing) return
-        val lyricsOnly = dataStore.get(LyricsOnlyPipKey, false)
-        val params = PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(if (lyricsOnly) 18 else 16, if (lyricsOnly) 9 else 9))
-            .build()
-        runCatching { enterPictureInPictureMode(params) }
+        val params = pictureInPictureParams(playing)
+        runCatching {
+            enterPictureInPictureMode(params)
+            Log.d("PapyDjPiP", "enterPictureInPictureMode ok")
+        }.onFailure {
+            Log.w("PapyDjPiP", "enterPictureInPictureMode failed", it)
+        }
     }
 }

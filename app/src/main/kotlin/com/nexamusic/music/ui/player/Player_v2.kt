@@ -93,8 +93,6 @@ import com.nexamusic.music.ui.component.LocalPooledGlass
 import com.nexamusic.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.nexamusic.music.ui.component.backdrop.backdrops.layerBackdrop
 import androidx.compose.runtime.saveable.rememberSaveable
-import android.app.PictureInPictureParams
-import android.util.Rational
 import androidx.compose.ui.platform.LocalContext
 import com.nexamusic.music.ui.component.heroFootLiveBlur
 import com.nexamusic.music.ui.component.HookPlaySummaryPill
@@ -1396,11 +1394,7 @@ private fun PlayerV2Content(
                                             IconButton(
                                                 onClick = {
                                                     runCatching {
-                                                        pipActivity?.enterPictureInPictureMode(
-                                                            PictureInPictureParams.Builder()
-                                                                .setAspectRatio(Rational(16, 9))
-                                                                .build()
-                                                        )
+                                                        pipActivity?.enterPictureInPictureMode()
                                                     }
                                                 },
                                                 modifier = Modifier.size(40.dp),

@@ -31,7 +31,6 @@ fun LyricsOnlyPipOverlay(
     modifier: Modifier = Modifier,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentLyrics by playerConnection.currentLyrics.collectAsState(initial = null)
     val isPlaying by playerConnection.isPlaying.collectAsState()
     var position by remember { mutableLongStateOf(playerConnection.player.currentPosition) }
@@ -66,29 +65,36 @@ fun LyricsOnlyPipOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val line = when {
-                current.isNotBlank() -> current
-                !mediaMetadata?.title.isNullOrBlank() -> mediaMetadata?.title.orEmpty()
-                else -> "♪"
-            }
-            Text(
-                text = line,
-                color = Color.White,
-                fontSize = 18.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 4,
-            )
-            if (next.isNotBlank() && next != line) {
+            if (current.isNotBlank() || next.isNotBlank()) {
+                if (current.isNotBlank()) {
+                    Text(
+                        text = current,
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 4,
+                    )
+                }
+                if (next.isNotBlank() && next != current) {
+                    Text(
+                        text = next,
+                        color = Color.White.copy(alpha = 0.62f),
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                    )
+                }
+            } else {
                 Text(
-                    text = next,
-                    color = Color.White.copy(alpha = 0.62f),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    text = "♪",
+                    color = Color.White.copy(alpha = 0.35f),
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
                 )
             }
         }
