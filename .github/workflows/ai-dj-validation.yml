@@ -38,4 +38,15 @@ jobs:
         run: ./gradlew :app:testUniversalGmsDebugUnitTest --no-configuration-cache --console=plain --warning-mode summary
 
       - name: Build Universal GMS debug APK
+        id: apk_build
+        if: always()
         run: ./gradlew :app:assembleUniversalGmsDebug --no-configuration-cache --console=plain --warning-mode summary
+
+      - name: Upload Universal GMS debug APK
+        if: always() && steps.apk_build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PapyDJ-Universal-GMS-Debug-APK
+          path: app/build/outputs/apk/universalGms/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
