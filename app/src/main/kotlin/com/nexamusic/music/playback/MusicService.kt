@@ -628,6 +628,17 @@ class MusicService :
 
             if (hasBluetooth) {
                 scope.launch {
+                    // When a Bluetooth output is connected, automatically switch the
+                    // audio effect to the high-quality bass boost so the beat
+                    // comes through on the connected player.
+                    val currentStyleId = dataStore.data
+                        .map { it[AudioEffectStyleKey] }
+                        .firstOrNull()
+                    if (currentStyleId != AudioEffectStyle.BASS_BOOST.id) {
+                        dataStore.edit { settings ->
+                            settings[AudioEffectStyleKey] = AudioEffectStyle.BASS_BOOST.id
+                        }
+                    }
                     val shouldResume = dataStore.data
                         .map { it[ResumeOnBluetoothConnectKey] ?: false }
                         .first()
