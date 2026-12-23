@@ -49,7 +49,7 @@ class BotDetectionMitigatorTest {
     }
 
     @Test
-    fun `notifyPlaybackFailure returns true for a non-geo guest failure`() {
-        assertTrue(BotDetectionMitigator.notifyPlaybackFailure(isLoggedIn = false, errorMessage = "Missing stream expire time"))
+    fun `notifyPlaybackFailure returns false for an unrelated non-bot guest failure`() {
+        assertFalse(BotDetectionMitigator.notifyPlaybackFailure(isLoggedIn = false, errorMessage = "Missing stream expire time"))
     }
 }
