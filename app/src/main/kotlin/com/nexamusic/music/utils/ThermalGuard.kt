@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.PowerManager
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
-import kotlin.system.currentTimeMillis
 
 /**
  * Cheap, cached thermal/power-saver check for decorative visual work.
@@ -32,7 +31,7 @@ object ThermalGuard {
 
     @Synchronized
     fun shouldReduceHeavyEffects(context: Context): Boolean {
-        val now = currentTimeMillis()
+        val now = System.currentTimeMillis()
         if (now - lastCheckMs >= CHECK_INTERVAL_MS) {
             lastCheckMs = now
             val power = context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
