@@ -100,10 +100,6 @@ class DjAiEngine(
             DjAiMode.ASSISTANT -> {
                 _ui.update { it.copy(mode = mode, running = false) }
                 persist()
-                if (leavingAutonomous) runCatching {
-                    ai { controller.setFilter(DeckId.A, 0f); controller.setEq(DeckId.A, 0f, 0f, 0f) }
-                    ai { controller.setFilter(DeckId.B, 0f); controller.setEq(DeckId.B, 0f, 0f, 0f) }
-                }
                 _ui.update { it.copy(running = false, status = "Assistant ready", activity = "Watching decks and suggesting moves", plannedTransitionSec = null, armedAction = "", preview = "") }
                 ensureLoop()
             }
