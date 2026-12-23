@@ -185,16 +185,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             var showIntro by rememberSaveable { mutableStateOf(playIntro) }
             Box(Modifier.fillMaxSize()) {
-                AppRootContent(
-                    activity = this@MainActivity,
-                    intentRouter = deepLinkRouter,
-                    playerConnection = playerConnection,
-                    database = database,
-                    downloadUtil = downloadUtil,
-                    syncUtils = syncUtils,
-                    historyDataSource = historyDataSource,
-                )
-                if (showIntro) com.nexamusic.music.ui.component.NexaMusicIntro(onFinished = { showIntro = false })
+                // While the boot intro plays, show only the dark intro so the
+                // light Home background does not flash as a plain white page
+                // before the animation startup.
+                if (showIntro) {
+                    com.nexamusic.music.ui.component.NexaMusicIntro(onFinished = { showIntro = false })
+                } else {
+                    AppRootContent(
+                        activity = this@MainActivity,
+                        intentRouter = deepLinkRouter,
+                        playerConnection = playerConnection,
+                        database = database,
+                        downloadUtil = downloadUtil,
+                        syncUtils = syncUtils,
+                        historyDataSource = historyDataSource,
+                    )
+                }
             }
         }
 

@@ -6,7 +6,7 @@
         <item name="android:windowMinWidthMinor">100%</item>
         <item name="android:windowMinWidthMajor">100%</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:windowBackground">#C9E4C8</item>
+        <item name="android:windowBackground">#050506</item>
         <item name="android:enforceNavigationBarContrast" tools:ignore="NewApi">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
@@ -14,7 +14,7 @@
 
     <!-- Keep the Android system splash visually continuous with the app-owned mint intro. -->
     <style name="Theme.NexaMusic.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#C9E4C8</item>
+        <item name="windowSplashScreenBackground">#050506</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_transparent_icon</item>
         <item name="postSplashScreenTheme">@style/Theme.NexaMusic</item>
     </style>
