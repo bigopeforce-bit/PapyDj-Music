@@ -58,7 +58,7 @@ fun LyricsOnlyPipOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color.Transparent),
         contentAlignment = Alignment.Center,
     ) {
         Column(
