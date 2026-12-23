@@ -58,7 +58,11 @@ class DjAiEngine(
         val durationMs: Long,
         val flavor: TransitionFlavor,
         val previousCurve: CrossfaderCurve = CrossfaderCurve.EQUAL_POWER,
+        val previousCrossfader: Float = 0f,
     )
+
+    /** Effects enabled by this AI engine, never effects that were already active. */
+    private val aiOwnedEffects = mutableMapOf<DeckId, MutableSet<DjEffectType>>()
 
     fun startObserving() {
         if (observeJob != null) return
@@ -198,6 +202,7 @@ class DjAiEngine(
         if (tr != null) {
             runCatching { clearTransitionFx(tr.to, tr.from, tr.flavor) }
             runCatching { ai { controller.setCrossfaderCurve(tr.previousCurve) } }
+            runCatching { ai { controller.setCrossfader(tr.previousCrossfader) } }
         }
         for (id in listOf(DeckId.A, DeckId.B)) {
             runCatching {
@@ -207,7 +212,30 @@ class DjAiEngine(
                 }
             }
         }
+        // Remove only effects that this engine enabled; preserve pre-existing user FX.
+        listOf(DeckId.A, DeckId.B).forEach { id ->
+            aiOwnedEffects[id]?.toList()?.forEach { effect ->
+                runCatching {
+                    if (effect in deck(id).activeEffects) ai { controller.toggleEffect(id, effect) }
+                }
+            }
+        }
+        aiOwnedEffects.clear()
         pendingTransition = null
+    }
+
+    private fun cancelPendingTransition(reason: String) {
+        val tr = pendingTransition ?: return
+        runCatching { clearTransitionFx(tr.to, tr.from, tr.flavor) }
+        runCatching { ai { controller.setCrossfaderCurve(tr.previousCurve) } }
+        runCatching { ai { controller.setCrossfader(tr.previousCrossfader) } }
+        listOf(tr.from, tr.to).forEach { id ->
+            runCatching { ai { controller.setFilter(id, 0f); controller.setEq(id, 0f, 0f, 0f) } }
+        }
+        pendingTransition = null
+        actionGeneration++
+        _ui.update { it.copy(plannedTransitionSec = null, activity = reason, lastAction = "Transition cancelled") }
+        logDecision(reason)
     }
 
     private inline fun <T> ai(block: () -> T): T {
@@ -231,7 +259,7 @@ class DjAiEngine(
         val action: String = when {
             "drum off" in p || "stop drum" in p -> { setAutoDrums(false); "Auto drums disabled" }
             "fx off" in p || "effects off" in p || "stop fx" in p || "stop effect" in p -> { setAutoEffects(false); "Auto FX disabled" }
-            "stop mix" in p || "cancel mix" in p || "stop transition" in p -> { pendingTransition = null; "Mix cancelled" }
+            "stop mix" in p || "cancel mix" in p || "stop transition" in p -> { cancelPendingTransition("Mix cancelled — deck controls restored"); "Mix cancelled" }
             "loop" in p && ("off" in p || "exit" in p || "stop" in p) -> {
                 val (active, _) = activeStandby(st)
                 ai { controller.exitLoop(active.id) }
@@ -633,11 +661,13 @@ class DjAiEngine(
             _ui.update { it.copy(activity = "Beatmatching decks (${fromDeck.bpm.roundToInt()} → ${toDeck.bpm.roundToInt()} BPM)") }
             ai { controller.syncBpm(to) }
         }
-        val previousCurve = controller.state.value.crossfaderCurve
+        val previousState = controller.state.value
+        val previousCurve = previousState.crossfaderCurve
+        val previousCrossfader = previousState.crossfader
         ai { controller.setCrossfaderCurve(CrossfaderCurve.EQUAL_POWER) }
         if (from == DeckId.A) ai { controller.setCrossfader(-1f) } else ai { controller.setCrossfader(1f) }
         val dur = plannedDurationMs(_ui.value, flavor)
-        pendingTransition = PendingTransition(from, to, System.currentTimeMillis(), dur, flavor, previousCurve)
+        pendingTransition = PendingTransition(from, to, System.currentTimeMillis(), dur, flavor, previousCurve, previousCrossfader)
         _ui.update { it.copy(activity = "Performing transition ${from.name}→${to.name} (${flavor.label})", lastAction = "Transition: ${flavor.label}", plannedTransitionSec = 0, status = "Autonomous DJ active") }
         logDecision("Transition ${from.name}→${to.name}: ${flavor.label}")
         if (_ui.value.autoEffects) applyTransitionFxStart(to, from, flavor)
@@ -696,27 +726,33 @@ class DjAiEngine(
         maybePrepStandby(fresh, active, standby, force = true)
     }
 
+    private fun enableAiEffect(deckId: DeckId, effect: DjEffectType) {
+        if (effect in deck(deckId).activeEffects) return
+        ai { controller.toggleEffect(deckId, effect) }
+        aiOwnedEffects.getOrPut(deckId) { mutableSetOf() }.add(effect)
+    }
+
     private fun applyTransitionFxStart(incoming: DeckId, outgoing: DeckId, flavor: TransitionFlavor) {
         val fxLevel = _ui.value.effectsIntensity
         ai { controller.setFxDepth(incoming, 0.25f + fxLevel * 0.6f) }
         ai { controller.setFxDepth(outgoing, 0.25f + fxLevel * 0.6f) }
         when (flavor) {
-            TransitionFlavor.ECHO_OUT -> { if (DjEffectType.DELAY !in deck(outgoing).activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.DELAY) } }
-            TransitionFlavor.FILTER_SWEEP -> { if (DjEffectType.FLANGER !in deck(outgoing).activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.FLANGER) } }
-            TransitionFlavor.BACKSPIN -> { ai { controller.triggerBackspin(outgoing) } }
-            TransitionFlavor.DROP_SWAP -> { if (DjEffectType.REVERB !in deck(incoming).activeEffects) ai { controller.toggleEffect(incoming, DjEffectType.REVERB) } }
+            TransitionFlavor.ECHO_OUT -> enableAiEffect(outgoing, DjEffectType.DELAY)
+            TransitionFlavor.FILTER_SWEEP -> enableAiEffect(outgoing, DjEffectType.FLANGER)
+            TransitionFlavor.BACKSPIN -> ai { controller.triggerBackspin(outgoing) }
+            TransitionFlavor.DROP_SWAP -> enableAiEffect(incoming, DjEffectType.REVERB)
             else -> {}
         }
     }
 
     private fun clearTransitionFx(incoming: DeckId, outgoing: DeckId, flavor: TransitionFlavor) {
-        val st = controller.state.value
-        val outDeck = if (outgoing == DeckId.A) st.deckA else st.deckB
-        val inDeck = if (incoming == DeckId.A) st.deckA else st.deckB
-        if (DjEffectType.DELAY in outDeck.activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.DELAY) }
-        if (DjEffectType.FLANGER in outDeck.activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.FLANGER) }
-        if (DjEffectType.REVERB in inDeck.activeEffects) ai { controller.toggleEffect(incoming, DjEffectType.REVERB) }
-        if (DjEffectType.ECHO_FREEZE in outDeck.activeEffects) ai { controller.toggleEffect(outgoing, DjEffectType.ECHO_FREEZE) }
+        listOf(outgoing, incoming).forEach { id ->
+            aiOwnedEffects[id]?.toList()?.forEach { effect ->
+                if (effect in deck(id).activeEffects) ai { controller.toggleEffect(id, effect) }
+                aiOwnedEffects[id]?.remove(effect)
+            }
+            if (aiOwnedEffects[id].isNullOrEmpty()) aiOwnedEffects.remove(id)
+        }
         // These must stay inside the AI guard: an unguarded filter reset is reported as a
         // user action and would make the DJ hand control back right after its own mix.
         ai { controller.setFilter(outgoing, 0f) }
