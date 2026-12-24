@@ -124,6 +124,7 @@ app/keystore/
 !/contributor/skills/**/*.md
 !SECURITY.md
 !docs/CODEBASE_REVIEW_2026-10.md
+!docs/LICENSE-COMPLIANCE.md
 !.github/CONTRIBUTING.md
 !automation/**/*.md
 !.github/pull_request_template.md
