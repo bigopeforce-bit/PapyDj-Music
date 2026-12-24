@@ -648,6 +648,7 @@ fun DjConsoleScreen(
                 onBeatJump = { controller.beatJump(DeckId.A, it) },
                 onNudge = { controller.nudgeDeck(DeckId.A, it) },
                 onBackspin = { controller.triggerBackspin(DeckId.A) },
+                onScratch = { controller.triggerScratch(DeckId.A) },
                 onLoadNext = { controller.loadNextFromQueue(DeckId.A) },
                 onJumpHook = { controller.jumpToHook(DeckId.A) },
                 onSyncBpm = { controller.syncBpm(DeckId.A) },
@@ -668,6 +669,7 @@ fun DjConsoleScreen(
                 onBeatJump = { controller.beatJump(DeckId.B, it) },
                 onNudge = { controller.nudgeDeck(DeckId.B, it) },
                 onBackspin = { controller.triggerBackspin(DeckId.B) },
+                onScratch = { controller.triggerScratch(DeckId.B) },
                 onLoadNext = { controller.loadNextFromQueue(DeckId.B) },
                 onJumpHook = { controller.jumpToHook(DeckId.B) },
                 onSyncBpm = { controller.syncBpm(DeckId.B) },
@@ -1031,6 +1033,7 @@ private fun DeckCard(
     onBeatJump: (Float) -> Unit,
     onNudge: (Float) -> Unit,
     onBackspin: () -> Unit,
+    onScratch: () -> Unit,
     onLoadNext: () -> Unit,
     onJumpHook: () -> Unit,
     onSyncBpm: () -> Unit,
@@ -1240,6 +1243,7 @@ private fun DeckCard(
                 ) { onBeatRoll(beats) }
             }
             SnapPill(label = "SPIN", active = false, tint = IosTheme.colors.systemOrange) { onBackspin() }
+            SnapPill(label = "SCRATCH", active = false, tint = IosTheme.colors.systemTeal) { onScratch() }
         }
 
         // 8 Persistent Hot Cue Pads (2 rows of 4)

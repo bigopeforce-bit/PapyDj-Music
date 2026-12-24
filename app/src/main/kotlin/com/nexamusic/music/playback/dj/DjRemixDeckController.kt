@@ -346,6 +346,21 @@ class DjRemixDeckController(
         }
     }
 
+    fun triggerScratch(deckId: DeckId) {
+        notifyUserAction("scratch Deck ${deckId.name}")
+        val player = playerFor(deckId) ?: return
+        val start = player.currentPosition
+        val back = (start - 220L).coerceAtLeast(0L)
+        scope.launch {
+            repeat(12) {
+                player.seekTo(back)
+                delay(45L)
+                player.seekTo(start)
+                delay(45L)
+            }
+        }
+    }
+
     fun toggleSlipMode(deckId: DeckId) {
         notifyUserAction("slip mode Deck ${deckId.name}")
         updateDeckState(deckId) { it.copy(slipMode = !it.slipMode) }
