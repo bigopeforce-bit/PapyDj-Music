@@ -265,7 +265,7 @@ object AiDjSetBuilder {
         seedSongId: String?,
     ): List<String> {
         val ids = songIds.toMutableList()
-        if (seedSongId != null) {
+        if (seedSongId != null && ids.contains(seedSongId)) {
             ids.remove(seedSongId)
             ids.add(0, seedSongId)
         }
