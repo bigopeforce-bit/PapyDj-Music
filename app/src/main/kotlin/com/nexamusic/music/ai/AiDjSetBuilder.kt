@@ -76,6 +76,8 @@ object AiDjSetBuilder {
         songCount: Int,
         /** Target set duration in seconds. When set, this determines the song count. */
         targetDurationSeconds: Long? = null,
+        /** Minimum BPM-derived energy (0..1) for included songs. Null means no filter. */
+        minEnergy: Float? = null,
         /** Keep the AI's role order for a concert set. */
         concertMode: Boolean = false,
         onLog: suspend (String) -> Unit,
@@ -156,6 +158,27 @@ object AiDjSetBuilder {
             return@withContext null
         }
 
+        if (minEnergy != null) {
+            val analysisRows = database.songAnalyses(
+                resolved.keys.toList(),
+                SongAnalysisEntity.CURRENT_ANALYSIS_VERSION,
+            )
+            val analysisById = analysisRows.associateBy { it.id }
+            val eligible = resolved.filterKeys { id ->
+                val analysis = analysisById[id] ?: return@filterKeys false
+                energyFromBpm(analysis.bpm) >= minEnergy
+            }
+            if (eligible.isEmpty()) {
+                onLog("No songs meet the energy target ($minEnergy).")
+                return@withContext null
+            }
+            if (eligible.size < resolved.size) {
+                onLog("Kept ${eligible.size}/${resolved.size} songs meeting the energy target ($minEnergy).")
+            }
+            resolved.clear()
+            resolved.putAll(eligible)
+        }
+
         val method = when {
             concertMode && usedAi -> "AI-designed concert set for \"$conceptLabel\" (opener, rising, peak, closer)"
             usedAi && trimmedPrompt.isNotEmpty() -> "AI-curated from your vibe"
@@ -190,6 +213,16 @@ object AiDjSetBuilder {
             songsById = resolved,
             seedSong = seedSong,
         )
+    }
+
+    /** BPM-derived energy estimate (mirrors DjAiEngine.energyFromBpm). */
+    private fun energyFromBpm(bpm: Float): Float = when {
+        bpm <= 0f -> 0.5f
+        bpm < 95f -> 0.35f
+        bpm < 110f -> 0.55f
+        bpm < 124f -> 0.72f
+        bpm < 135f -> 0.85f
+        else -> 0.95f
     }
 
     private fun addRelatedSongs(

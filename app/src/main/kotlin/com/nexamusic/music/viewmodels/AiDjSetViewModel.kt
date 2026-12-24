@@ -50,6 +50,7 @@ class AiDjSetViewModel @Inject constructor(
         songCount: Int,
         targetDurationSeconds: Long? = null,
         concertMode: Boolean = false,
+        minEnergy: Float? = null,
     ) {
         if (_state.value.isRunning) return
         _state.value = AiDjSetState(isRunning = true)
@@ -62,6 +63,7 @@ class AiDjSetViewModel @Inject constructor(
                 seedSongId = seedSongId,
                 songCount = songCount,
                 targetDurationSeconds = targetDurationSeconds,
+                minEnergy = minEnergy,
                 concertMode = concertMode,
                 // Keep a Logcat copy because the running UI clears logs with the result.
                 onLog = { line -> Log.d("AiDjSet", line); _state.update { it.copy(logs = it.logs + line) } },

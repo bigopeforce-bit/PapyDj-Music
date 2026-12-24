@@ -28,6 +28,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,6 +88,7 @@ fun AiDjSetScreen(
     var byDuration by rememberSaveable { mutableStateOf(false) }
     var durationMinutes by rememberSaveable { mutableIntStateOf(DEFAULT_DURATION_MINUTES) }
     var concertMode by rememberSaveable { mutableStateOf(startInConcertMode) }
+    var energyTarget by rememberSaveable { mutableFloatStateOf(-1f) }
 
     val seedSong = if (!seedSongId.isNullOrBlank()) {
         database.song(seedSongId).collectAsStateWithLifecycle(initialValue = null).value
@@ -296,6 +298,23 @@ fun AiDjSetScreen(
                         Switch(checked = concertMode, onCheckedChange = { concertMode = it })
                     }
 
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        listOf(
+                            "Any energy" to (-1f),
+                            "Upbeat (>=0.85)" to (0.85f),
+                            "Peak (>=0.95)" to (0.95f),
+                        ).forEach { (label, target) ->
+                            FilterChip(
+                                selected = energyTarget == target,
+                                onClick = { energyTarget = target },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (byDuration) {
                             TextButton(onClick = { byDuration = false }) {
@@ -388,6 +407,7 @@ fun AiDjSetScreen(
                                 songCount = songCount,
                                 targetDurationSeconds = if (byDuration) durationMinutes * 60L else null,
                                 concertMode = concertMode,
+                                minEnergy = if (energyTarget < 0f) null else energyTarget,
                             )
                         },
                         enabled = canGenerate,
