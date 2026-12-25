@@ -614,6 +614,19 @@ fun OldPlayerMenu(
                             }
                         )
                     )
+                    add(
+                        IosMenuItemData(
+                            title = { Text(text = stringResource(R.string.tv_lyrics_mode)) },
+                            icon = {
+                                SymbolIcon(symbol = sf("airplayvideo"), contentDescription = null, size = 24.dp)
+                            },
+                            onClick = {
+                                navController.navigate("tv_lyrics")
+                                playerBottomSheetState.collapseSoft()
+                                onDismiss()
+                            }
+                        )
+                    )
                 }
             )
         }

@@ -521,6 +521,8 @@
 
     <!-- Ambient Mode -->
     <string name="ambient_mode">Mode Ambiance</string>
+    <string name="tv_lyrics_mode">Mode Paroles TV</string>
+    <string name="tv_lyrics_mode_desc">Grandes paroles synchronisées pour votre TV ou le partage d\'écran</string>
 
     <!-- AI Playlist Modify -->
     <string name="modify_with_ai">Modifier avec l\'IA</string>

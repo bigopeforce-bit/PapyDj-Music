@@ -23,6 +23,7 @@ import com.google.android.gms.common.images.WebImage
 import com.nexamusic.music.extensions.metadata
 import com.nexamusic.music.models.MediaMetadata as AppMediaMetadata
 import com.nexamusic.music.ui.utils.resize
+import com.nexamusic.music.utils.YTPlayerUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -484,9 +485,18 @@ class CastConnectionHandler(
      * Build MediaInfo for a single track
      */
     private suspend fun buildMediaInfo(metadata: AppMediaMetadata): MediaInfo? {
-        val streamUrl = musicService.getStreamUrl(metadata.id) ?: return null
-        
-        val castMetadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
+        // Music videos are cast as a muxed audio+video stream so the TV plays the
+        // video (with sound). Audio-only tracks keep the normal audio Cast stream.
+        val videoStream = if (metadata.isVideoSong) {
+            YTPlayerUtils.videoStream(metadata.id, muxedOnly = true)
+        } else null
+        val streamUrl = videoStream?.url ?: musicService.getStreamUrl(metadata.id) ?: return null
+        val contentType = videoStream?.mimeType?.substringBefore(';')
+            ?.takeIf { it.startsWith("video/", ignoreCase = true) } ?: "audio/mp4"
+
+        val castMetadata = MediaMetadata(
+            if (videoStream != null) MediaMetadata.MEDIA_TYPE_MOVIE else MediaMetadata.MEDIA_TYPE_MUSIC_TRACK
+        ).apply {
             putString(MediaMetadata.KEY_TITLE, metadata.title)
             putString(MediaMetadata.KEY_ARTIST, metadata.artists.joinToString(", ") { it.name })
             metadata.album?.title?.let { putString(MediaMetadata.KEY_ALBUM_TITLE, it) }
@@ -496,12 +506,16 @@ class CastConnectionHandler(
                 addImage(WebImage(Uri.parse(highQualityUrl)))
             }
         }
-        
+
         return MediaInfo.Builder(streamUrl)
             .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
-            .setContentType("audio/mp4")
+            .setContentType(contentType)
             .setMetadata(castMetadata)
-            .setCustomData(org.json.JSONObject().put("mediaId", metadata.id))
+            .setCustomData(
+                org.json.JSONObject()
+                    .put("mediaId", metadata.id)
+                    .put("video", videoStream != null)
+            )
             .build()
     }
     

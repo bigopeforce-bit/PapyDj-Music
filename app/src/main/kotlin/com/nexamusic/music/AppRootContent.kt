@@ -1012,7 +1012,7 @@ internal fun AppRootContent(
                         com.nexamusic.music.ui.component.DonationPromptHost()
                         // Keep full-screen tools clear of the rail overlay.
 
-                        if (showRail && !isSettingsRoute && currentRoute != "ambient_mode") {
+                        if (showRail && !isSettingsRoute && currentRoute != "ambient_mode" && currentRoute != "tv_lyrics") {
                             // Each screen owns its back button; a global one would duplicate it.
                             // Sidebar sections include phone top-bar items and playlists with bookmarkedAt set.
                             val sidebarSections = rememberSideBarSections(

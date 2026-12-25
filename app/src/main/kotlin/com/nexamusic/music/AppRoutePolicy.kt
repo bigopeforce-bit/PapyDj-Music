@@ -26,6 +26,7 @@ internal object AppRoutePolicy {
         "wrapped",
         "update",
         "listen_together/chat",
+        "tv_lyrics",
     )
     private val routesWithoutPlayer = setOf(
         "wrapped",
@@ -34,12 +35,14 @@ internal object AppRoutePolicy {
         "login",
         "equalizer",
         "ambient_mode",
+        "tv_lyrics",
     )
     private val routesWithoutBottomSheetPlayer = setOf(
         "wrapped",
         "update",
         "listen_together/chat",
         "ambient_mode",
+        "tv_lyrics",
     )
     private val routesWithoutDownloadState = setOf(
         "login",
@@ -50,6 +53,7 @@ internal object AppRoutePolicy {
         Screens.ListenTogether.route,
         "listen_together/chat",
         "ambient_mode",
+        "tv_lyrics",
     )
 
     private val routesWithScreenTopHaze = setOf(

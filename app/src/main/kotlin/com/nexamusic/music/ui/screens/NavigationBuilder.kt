@@ -101,6 +101,7 @@ import com.nexamusic.music.ui.screens.settings.integrations.IntegrationScreen
 import com.nexamusic.music.ui.screens.settings.integrations.LastFMSettings
 import com.nexamusic.music.ui.screens.settings.integrations.ListenTogetherSettings
 import com.nexamusic.music.ui.screens.ambient.AmbientModeScreen
+import com.nexamusic.music.ui.screens.tv.TvLyricsScreen
 import com.nexamusic.music.ui.screens.recognition.RecognitionScreen
 import com.nexamusic.music.ui.screens.recognition.RecognitionHistoryScreen
 import com.nexamusic.music.ui.screens.settings.ModuleSourceScreen
@@ -711,6 +712,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     sharedComposable("ambient_mode") {
         AmbientModeScreen(navController)
+    }
+
+    sharedComposable("tv_lyrics") {
+        TvLyricsScreen(navController)
     }
 
     dialog("equalizer") {
