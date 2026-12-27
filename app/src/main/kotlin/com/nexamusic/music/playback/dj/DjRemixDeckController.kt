@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.nexamusic.music.data.settings.AppSettings
+import com.nexamusic.music.playback.HookWindowPlanner
 import com.nexamusic.music.eq.audio.CustomEqualizerAudioProcessor
 import com.nexamusic.music.eq.data.FilterType
 import com.nexamusic.music.eq.data.ParametricEQ
@@ -485,6 +486,36 @@ class DjRemixDeckController(
         val smart = smartAnalysisFor(mediaId) ?: return null
         val inSec = smart.mixInTime.takeIf { it > 0.0 } ?: return null
         return (inSec * 1000.0).toLong()
+    }
+
+    /**
+     * Hook-first entry point for a deck. Reuses the analyzed drop/chorus planner so
+     * autonomous mixtape playback jumps straight into the hook instead of the intro.
+     */
+    fun hookEntryMs(deckId: DeckId): Long? {
+        val mediaId = _state.value.deck(deckId).mediaId ?: return null
+        val dur = playerFor(deckId)?.duration?.takeIf { it > 0L } ?: return null
+        val analysis = smartAnalysisFor(mediaId)
+            ?: return minOf(HookWindowPlanner.UNKNOWN_DURATION_HOOK_CUE_MS, dur / 3L)
+        return HookWindowPlanner.resolveHookStartMs(analysis, dur).coerceIn(0L, (dur - 5_000L).coerceAtLeast(0L))
+    }
+
+    /** Phrase-aligned end of the hook window used for short mixtape-style segments. */
+    fun hookWindowEndMs(deckId: DeckId, hookAnchorMs: Long, windowSeconds: Int): Long? {
+        val mediaId = _state.value.deck(deckId).mediaId ?: return null
+        val dur = playerFor(deckId)?.duration?.takeIf { it > 0L } ?: return null
+        val bpm = smartAnalysisFor(mediaId)?.bpm?.takeIf { it > 20.0 }
+            ?: _state.value.deck(deckId).bpm.toDouble()
+        return HookWindowPlanner.computeHookWindowEndMs(hookAnchorMs, windowSeconds, bpm, dur)
+    }
+
+    /** Seek a deck to an exact timestamp, quantized to its beat grid when available. */
+    fun seekToMs(deckId: DeckId, ms: Long) {
+        notifyUserAction("seek Deck ${deckId.name}")
+        val player = playerFor(deckId) ?: return
+        val dur = player.duration.takeIf { it > 0L } ?: return
+        player.seekTo(quantizePosition(deckId, ms.coerceIn(0L, dur)))
+        syncSnapshot()
     }
 
     fun setCrossfader(value: Float, fromUser: Boolean = true) {
