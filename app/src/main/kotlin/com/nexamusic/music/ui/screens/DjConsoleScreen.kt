@@ -251,7 +251,9 @@ fun DjConsoleScreen(
                         if (ai.activity.isNotBlank()) Text(ai.activity, fontSize = 11.sp, color = IosTheme.colors.systemPurple)
                         Text(
                             text = when (ai.mode) {
-                                DjAiMode.AUTONOMOUS -> "Auto-mixing in real time on the live decks"
+                                DjAiMode.AUTONOMOUS -> if (ai.mixtapeMode) {
+                                    "Mixtape Auto-Mix: hook-first ${ai.mixtapeSegmentSeconds}s segments on the live decks"
+                                } else "Auto-mixing in real time on the live decks"
                                 DjAiMode.ASSISTANT -> "Suggestions ready — you decide when to mix"
                                 DjAiMode.OFF -> "Manual mode — AI standing by"
                             },
@@ -287,9 +289,17 @@ fun DjConsoleScreen(
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SnapPill("MIXTAPE AUTO-MIX", ai.mixtapeMode, IosTheme.colors.systemGreen, Modifier.weight(1.4f)) { controller.aiEngine.setMixtapeMode(!ai.mixtapeMode) }
+                    SnapPill("SEG ${ai.mixtapeSegmentSeconds}s", ai.mixtapeMode, IosTheme.colors.systemCyan, Modifier.weight(0.8f)) {
+                        val steps = listOf(65, 85, 105, 135)
+                        val next = steps[(steps.indexOf(ai.mixtapeSegmentSeconds) + 1) % steps.size]
+                        controller.aiEngine.setMixtapeSegmentSeconds(next)
+                    }
+                    SnapPill("PREP NEXT", false, AppleTokens.AccentGold, Modifier.weight(0.9f)) { controller.aiEngine.prepareNext() }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SnapPill(if (ai.autoDrums) "AI DRUMS ON" else "AI DRUMS OFF", ai.autoDrums, IosTheme.colors.systemYellow, Modifier.weight(1f)) { controller.aiEngine.setAutoDrums(!ai.autoDrums) }
                     SnapPill(if (ai.autoEffects) "AI FX ON" else "AI FX OFF", ai.autoEffects, IosTheme.colors.systemPink, Modifier.weight(1f)) { controller.aiEngine.setAutoEffects(!ai.autoEffects) }
-                    SnapPill("PREP NEXT", false, AppleTokens.AccentGold, Modifier.weight(1f)) { controller.aiEngine.prepareNext() }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SnapPill("AFRO MIX", ai.personality == DjPersonality.AFROBEATS && ai.running, AppleTokens.AccentGold, Modifier.weight(1f)) {

@@ -42,6 +42,10 @@ data class DjAiUiState(
     val autoDrums: Boolean = true,
     val autoEffects: Boolean = true,
     val energyTarget: Float = 0.7f,
+    /** Hook-first, rapid mixtape-style auto mixing (like a Detty December Amapiano/hype mixtape). */
+    val mixtapeMode: Boolean = true,
+    /** Target hook-first segment length in seconds during Mixtape Auto-Mix (matches ~2-minute mixtape cuts). */
+    val mixtapeSegmentSeconds: Int = 105,
     val history: List<String> = emptyList(),
     val armedAction: String = "",
     /** Exact action APPLY will commit in assistant mode; shown before the user commits. */

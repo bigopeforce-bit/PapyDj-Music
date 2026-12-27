@@ -45,6 +45,10 @@ class DjAiEngine(
     private var lastDrumAtMs: Long = 0L
     private var lastPrepMediaId: String? = null
     private var pendingTransition: PendingTransition? = null
+    /** Hook-first anchor position (ms) for each deck during mixtape auto-mixing. */
+    private val hookAnchors = HashMap<DeckId, Long>()
+    private var mixtapeStartedAtMs: Long = 0L
+    private var mixtapeMixCount: Int = 0
     /** Invalidates delayed one-shot actions when the user takes over or the DJ stops. */
     private var actionGeneration: Int = 0
     private val recentMediaIds = ArrayDeque<String>().also { q ->
@@ -114,13 +118,16 @@ class DjAiEngine(
         actionGeneration++
         pendingTransition = null
         lastTransitionAtMs = 0L
+        mixtapeStartedAtMs = System.currentTimeMillis()
+        mixtapeMixCount = 0
+        hookAnchors.clear()
         _ui.update {
             it.copy(
                 mode = DjAiMode.AUTONOMOUS,
                 running = true,
                 autoDrums = true,
                 autoEffects = true,
-                status = "Autonomous DJ active",
+                status = if (it.mixtapeMode) "Mixtape Auto-DJ active" else "Autonomous DJ active",
                 activity = "Starting the machine: loading decks and picking the next mix",
                 armedAction = "",
                 preview = "",
@@ -136,9 +143,11 @@ class DjAiEngine(
                 ensurePlayback(st, active, standby)
                 val fresh = controller.state.value
                 val (a2, s2) = activeStandby(fresh)
+                if (_ui.value.mixtapeMode) parkAtHook(a2.id, force = true)
                 maybePrepStandby(fresh, a2, s2, force = true)
                 val fresh2 = controller.state.value
                 val (a3, s3) = activeStandby(fresh2)
+                if (_ui.value.mixtapeMode) parkAtHook(s3.id, force = true, announce = false)
                 if (a3.mediaId != null && !a3.isPlaying && s3.mediaId == null) {
                     // If only one deck is loaded, make sure it's actually playing.
                     ai { controller.togglePlayPause(a3.id) }
@@ -146,7 +155,9 @@ class DjAiEngine(
                 }
                 _ui.update { state ->
                     if (state.mode == DjAiMode.AUTONOMOUS && state.running) {
-                        state.copy(activity = "Auto DJ running: mixing songs and adding beats automatically")
+                        state.copy(activity = if (state.mixtapeMode) {
+                            "Mixtape Auto-DJ: hook-first ${state.mixtapeSegmentSeconds}s segments, beat-matched mixouts"
+                        } else "Auto DJ running: mixing songs and adding beats automatically")
                     } else state
                 }
             } catch (_: Throwable) {
@@ -252,6 +263,14 @@ class DjAiEngine(
     fun setEnergyTarget(v: Float) { _ui.update { it.copy(energyTarget = v.coerceIn(0f,1f)) }; persist() }
     fun setAutoDrums(v: Boolean) { _ui.update { it.copy(autoDrums = v) }; persist() }
     fun setAutoEffects(v: Boolean) { _ui.update { it.copy(autoEffects = v) }; persist() }
+    fun setMixtapeMode(v: Boolean) {
+        _ui.update { it.copy(mixtapeMode = v, lastAction = if (v) "Mixtape Auto-Mix ON" else "Mixtape Auto-Mix OFF") }
+        persist()
+    }
+    fun setMixtapeSegmentSeconds(v: Int) {
+        _ui.update { it.copy(mixtapeSegmentSeconds = v.coerceIn(45, 180), lastAction = "Mixtape segment: ${v}s") }
+        persist()
+    }
 
     fun requestSuggestion(prompt: String) {
         val st = controller.state.value
@@ -261,6 +280,8 @@ class DjAiEngine(
         // The action text is the single source of truth for both the echo and the log.
         val action: String = when {
             "drum off" in p || "stop drum" in p -> { setAutoDrums(false); "Auto drums disabled" }
+            "mixtape off" in p || "full song" in p -> { setMixtapeMode(false); "Full-song auto-mix enabled" }
+            "mixtape" in p || "hook first" in p || "detty december" in p -> { setMixtapeMode(true); "Mixtape Auto-Mix enabled (hook-first)" }
             "fx off" in p || "effects off" in p || "stop fx" in p || "stop effect" in p -> { setAutoEffects(false); "Auto FX disabled" }
             "stop mix" in p || "cancel mix" in p || "stop transition" in p -> { cancelPendingTransition("Mix cancelled — deck controls restored"); "Mix cancelled" }
             "loop" in p && ("off" in p || "exit" in p || "stop" in p) -> {
@@ -379,7 +400,7 @@ class DjAiEngine(
                     _ui.update { it.copy(status = "Cannot mix yet", activity = "Load tracks on both decks first") }
                     return@launch
                 }
-                val flavor = chooseFlavor(_ui.value.personality, _ui.value.mixingIntensity)
+                val flavor = flavorFor(_ui.value)
                 beginTransition(a2.id, s2.id, flavor, fresh)
             }
             return
@@ -388,7 +409,7 @@ class DjAiEngine(
             _ui.update { it.copy(status = "Cannot mix yet", activity = "Load tracks on both decks first") }
             return
         }
-        val flavor = chooseFlavor(_ui.value.personality, _ui.value.mixingIntensity)
+        val flavor = flavorFor(_ui.value)
         beginTransition(active.id, standby.id, flavor, st)
     }
 
@@ -491,7 +512,7 @@ class DjAiEngine(
                 if (goodWindow) {
                     _ui.update { it.copy(armedAction = "", lastAction = "Armed mix triggered") }
                     logDecision("Armed mix triggered (assistant)")
-                    val flavor = chooseFlavor(uiState.personality, uiState.mixingIntensity)
+                    val flavor = flavorFor(uiState)
                     beginTransition(active.id, standby.id, flavor, st)
                     return
                 }
@@ -510,6 +531,7 @@ class DjAiEngine(
 
         ensurePlayback(st, active, standby)
         maybePrepStandby(st, active, standby, force = true)
+        if (_ui.value.mixtapeMode) parkLoadedDecks(st)
         maybePerformDrums(st, active, standby, uiState)
         maybeScheduleTransition(st, active, standby, uiState)
     }
@@ -533,6 +555,7 @@ class DjAiEngine(
             ai { controller.loadQueueIndexToDeck(first.index, DeckId.A) }
             rememberTrack(first.mediaId)
             ai { controller.setCrossfader(-1f) }
+            if (_ui.value.mixtapeMode) parkAtHook(DeckId.A, force = true)
             // Start playback immediately so autonomous mode actually "runs the machine".
             val fresh = controller.state.value
             val deckA = fresh.deckA
@@ -579,14 +602,18 @@ class DjAiEngine(
 
     private fun maybePrepStandby(st: DjConsoleState, active: DeckUiState, standby: DeckUiState, force: Boolean) {
         val rem = remainingMs(active)
-        val shouldPrep = standby.mediaId == null || (active.isPlaying && rem in 1..75_000) || (force && standby.mediaId == null)
-        if (!shouldPrep) return
         val next = pickNextTrack(st, active, standby) ?: return
         if (next.mediaId == standby.mediaId || next.mediaId == lastPrepMediaId) return
+        // In mixtape mode the hook window is short, so replace a stale standby deck early
+        // instead of waiting for the last 75 seconds of the active track.
+        val staleStandby = _ui.value.mixtapeMode && standby.mediaId != null && rem < 150_000L
+        val shouldPrep = standby.mediaId == null || (active.isPlaying && (rem in 1..75_000 || staleStandby)) || (force && standby.mediaId == null)
+        if (!shouldPrep) return
         _ui.update { it.copy(activity = "Preparing Deck ${standby.id.name}: ${next.title}") }
         ai { controller.loadQueueIndexToDeck(next.index, standby.id) }
         lastPrepMediaId = next.mediaId
         rememberTrack(next.mediaId)
+        if (_ui.value.mixtapeMode) parkAtHook(standby.id, force = true, announce = false)
         if (active.bpm > 0f && next.bpm > 0f) {
             ai { controller.syncBpm(standby.id) }
             _ui.update { it.copy(activity = "Beatmatching Deck ${standby.id.name} to ${active.bpm.roundToInt()} BPM") }
@@ -599,9 +626,43 @@ class DjAiEngine(
     private fun maybeScheduleTransition(st: DjConsoleState, active: DeckUiState, standby: DeckUiState, uiState: DjAiUiState) {
         if (!active.isPlaying || standby.mediaId == null) return
         val now = System.currentTimeMillis()
-        if (now - lastTransitionAtMs < 20_000) return
+        val minGap = if (uiState.mixtapeMode) 12_000L else 20_000L
+        if (now - lastTransitionAtMs < minGap) return
         val rem = remainingMs(active)
         if (rem <= 0L) return
+
+        // Mixtape Auto-Mix: short hook-first segments with beat/phrase-aligned mixouts,
+        // modelled after a rapid-fire Amapiano/hype mixtape rather than full-song blends.
+        if (uiState.mixtapeMode && uiState.mixtapeSegmentSeconds > 0) {
+            val transitionDur = plannedDurationMs(uiState)
+            val mixPoint = computeHookMixPointMs(active, transitionDur, uiState.mixtapeSegmentSeconds) ?: return
+            val untilMixMs = active.positionMs - mixPoint
+            if (untilMixMs < -2_000L) {
+                val secs = ((-untilMixMs + 999L) / 1000L).toInt().coerceAtLeast(0)
+                _ui.update {
+                    it.copy(
+                        plannedTransitionSec = secs,
+                        activity = "MIXTAPE AUTO-MIX (${uiState.mixtapeSegmentSeconds}s hook) • next mix in ${secs}s",
+                    )
+                }
+                return
+            }
+            val waitMs = msUntilNextBarBoundary(active)
+            if (active.bpm > 0f && waitMs > 450L && rem > transitionDur + waitMs + 1_000L) {
+                val secs = ((waitMs + 999L) / 1000L).toInt()
+                _ui.update {
+                    it.copy(
+                        plannedTransitionSec = secs,
+                        activity = "MIXTAPE AUTO-MIX • bar-aligned mix in ${secs}s",
+                    )
+                }
+                return
+            }
+            val flavor = flavorFor(uiState)
+            if (uiState.armedAction.isNotBlank()) _ui.update { it.copy(armedAction = "") }
+            beginTransition(active.id, standby.id, flavor, st)
+            return
+        }
 
         val transitionDur = plannedDurationMs(uiState)
         val mixPoint = computeMixPointMs(active, transitionDur, uiState)
@@ -659,6 +720,7 @@ class DjAiEngine(
         if (mixIn != null && toDeck.positionMs < 3000L && toDeck.durationMs > 0L) {
             ai { controller.seekToFraction(to, (mixIn.toFloat() / toDeck.durationMs.toFloat()).coerceIn(0f, 0.95f)) }
         }
+        if (_ui.value.mixtapeMode) parkAtHook(to, announce = false)
         if (!toDeck.isPlaying) ai { controller.togglePlayPause(to) }
         if (fromDeck.bpm > 0f && toDeck.bpm > 0f) {
             _ui.update { it.copy(activity = "Beatmatching decks (${fromDeck.bpm.roundToInt()} → ${toDeck.bpm.roundToInt()} BPM)") }
@@ -675,7 +737,15 @@ class DjAiEngine(
             fromDeck.eqLowDb, fromDeck.eqMidDb, fromDeck.eqHighDb, fromDeck.filterPosition,
             toDeck.eqLowDb, toDeck.eqMidDb, toDeck.eqHighDb, toDeck.filterPosition,
         )
-        _ui.update { it.copy(activity = "Performing transition ${from.name}→${to.name} (${flavor.label})", lastAction = "Transition: ${flavor.label}", plannedTransitionSec = 0, status = "Autonomous DJ active") }
+        if (_ui.value.mixtapeMode) mixtapeMixCount++
+        _ui.update {
+            it.copy(
+                activity = "MIXTAPE AUTO-MIX ${from.name}→${to.name} (${flavor.label})",
+                lastAction = "Transition: ${flavor.label}",
+                plannedTransitionSec = 0,
+                status = if (it.mixtapeMode) "Mixtape Auto-DJ active" else "Autonomous DJ active",
+            )
+        }
         logDecision("Transition ${from.name}→${to.name}: ${flavor.label}")
         if (_ui.value.autoEffects) applyTransitionFxStart(to, from, flavor)
     }
@@ -829,7 +899,7 @@ class DjAiEngine(
                 add(if (d <= 1) "Harmonic match ${active.camelotKey}→${next.camelotKey}" else "Key move ${active.camelotKey}→${next.camelotKey}")
             }
             if (rem > 0) add("Mix window in ~${(max(0, rem / 1000 - 15)).toInt()}s")
-            add("Style: ${_ui.value.personality.label} • ${chooseFlavor(_ui.value.personality, _ui.value.mixingIntensity).label}")
+            add("Style: ${_ui.value.personality.label} • ${flavorFor(_ui.value).label}${if (_ui.value.mixtapeMode) " • Mixtape" else ""}")
         }
         _ui.update { it.copy(suggestions = sugg.take(5)) }
     }
@@ -852,7 +922,7 @@ class DjAiEngine(
             return next?.let { "APPLY → load ${it.title} on Deck ${standby.id.name}" }
                 ?: "APPLY → load the next queue track on Deck ${standby.id.name}"
         }
-        val flavor = chooseFlavor(_ui.value.personality, _ui.value.mixingIntensity)
+        val flavor = flavorFor(_ui.value)
         return "APPLY → ${flavor.label} from Deck ${active.id.name} into Deck ${standby.id.name} now"
     }
 
@@ -879,7 +949,7 @@ class DjAiEngine(
         }
         if (candidates.isEmpty()) return null
         val targetBpm = active.bpm.takeIf { it > 0f } ?: candidates.firstOrNull { it.bpm > 0f }?.bpm ?: 120f
-        val targetEnergy = _ui.value.energyTarget
+        val targetEnergy = effectiveEnergyTarget(_ui.value)
         return candidates.minByOrNull { row -> scoreCandidate(row, targetBpm, active.camelotKey, targetEnergy) }
     }
 
@@ -936,6 +1006,93 @@ class DjAiEngine(
         else -> 0.95f
     }
 
+    /**
+     * Once a deck's duration is known (analysis loaded), park it at its hook
+     * if it is still sitting at/near 0:00.
+     */
+    private fun parkLoadedDecks(st: DjConsoleState) {
+        if (!_ui.value.mixtapeMode) return
+        val (a, b) = activeStandby(st)
+        for (d in listOf(a, b)) {
+            if (d.mediaId == null) continue
+            if (hookAnchors[d.id] != null) continue
+            val hook = controller.hookEntryMs(d.id) ?: continue
+            hookAnchors[d.id] = hook
+            val cur = deck(d.id)
+            if (cur.positionMs < hook - 2_000L) ai { controller.seekToMs(d.id, hook) }
+        }
+    }
+
+    /** Park a deck at its analyzed hook/drop instead of 0:00 for hook-first mixtape playback. */
+    private fun parkAtHook(deckId: DeckId, force: Boolean = false, announce: Boolean = true) {
+        if (!_ui.value.mixtapeMode) return
+        val hook = controller.hookEntryMs(deckId) ?: return
+        hookAnchors[deckId] = hook
+        val current = deck(deckId)
+        if (!force && current.positionMs >= hook - 2_000L && current.positionMs <= hook + 12_000L) return
+        ai { controller.seekToMs(deckId, hook) }
+        if (announce) _ui.update { it.copy(activity = "Hook-first entry: ${current.title} @ ${hook / 1000}s") }
+    }
+
+    /** Beat/phrase-aligned point where the short hook segment should mix out. */
+    private fun computeHookMixPointMs(active: DeckUiState, transitionDurMs: Long, winSec: Int): Long? {
+        val dur = active.durationMs
+        if (dur <= 0L || winSec <= 0) return null
+        val anchor = hookAnchors[active.id] ?: controller.hookEntryMs(active.id) ?: 0L
+        val end = controller.hookWindowEndMs(active.id, anchor, winSec)
+            ?: (anchor + winSec * 1000L).coerceAtMost(dur - 4_000L)
+        var mixPoint = end - transitionDurMs
+        if (active.bpm > 20f) {
+            val barMs = 60_000.0 / active.bpm * 4.0
+            val anchorBeat = active.anchorBeatMs.toDouble()
+            val bars = ((mixPoint - anchorBeat) / barMs).roundToLong()
+            mixPoint = (anchorBeat + bars * barMs).toLong()
+        }
+        val minPoint = (anchor + 6_000L).coerceAtMost((dur - transitionDurMs - 2_000L).coerceAtLeast(0L))
+        val maxPoint = (dur - transitionDurMs - 1_500L).coerceAtLeast(minPoint)
+        return mixPoint.coerceIn(minPoint, maxPoint)
+    }
+
+    /** Rising energy arc across a mixtape set (steady groove early, hype build late). */
+    private fun mixtapeEnergyArc(): Float {
+        val elapsedMin = (System.currentTimeMillis() - mixtapeStartedAtMs.coerceAtLeast(1L)) / 60_000f
+        return (0.55f + (elapsedMin / 35f) * 0.35f + mixtapeMixCount * 0.012f).coerceIn(0.55f, 0.98f)
+    }
+
+    private fun effectiveEnergyTarget(uiState: DjAiUiState): Float =
+        if (uiState.mixtapeMode) (uiState.energyTarget * 0.30f + mixtapeEnergyArc() * 0.70f).coerceIn(0.3f, 1f)
+        else uiState.energyTarget
+
+    private fun flavorFor(uiState: DjAiUiState): TransitionFlavor =
+        if (uiState.mixtapeMode) chooseMixtapeFlavor(uiState)
+        else chooseFlavor(uiState.personality, uiState.mixingIntensity)
+
+    /** Rotates bass swaps, quick cuts, echo outs and drop swaps to mirror a live mixtape. */
+    private fun chooseMixtapeFlavor(uiState: DjAiUiState): TransitionFlavor {
+        val pattern = when (uiState.personality) {
+            DjPersonality.AMAPIANO, DjPersonality.AFROBEATS -> listOf(
+                TransitionFlavor.BASS_SWAP, TransitionFlavor.QUICK_CUT, TransitionFlavor.ECHO_OUT,
+                TransitionFlavor.DROP_SWAP, TransitionFlavor.BASS_SWAP, TransitionFlavor.FILTER_SWEEP,
+                TransitionFlavor.QUICK_CUT, TransitionFlavor.DROP_SWAP,
+            )
+            DjPersonality.HIP_HOP, DjPersonality.CLUB, DjPersonality.EDM -> listOf(
+                TransitionFlavor.BASS_SWAP, TransitionFlavor.FILTER_SWEEP, TransitionFlavor.DROP_SWAP,
+                TransitionFlavor.QUICK_CUT, TransitionFlavor.ECHO_OUT,
+            )
+            else -> listOf(
+                TransitionFlavor.BASS_SWAP, TransitionFlavor.SMOOTH_BLEND, TransitionFlavor.FILTER_SWEEP,
+                TransitionFlavor.QUICK_CUT, TransitionFlavor.DROP_SWAP,
+            )
+        }
+        val idx = mixtapeMixCount % pattern.size
+        val base = pattern[idx]
+        return when {
+            mixtapeEnergyArc() > 0.84f && idx % 2 == 0 -> TransitionFlavor.DROP_SWAP
+            uiState.mixingIntensity < 0.25f && base == TransitionFlavor.QUICK_CUT -> TransitionFlavor.SMOOTH_BLEND
+            else -> base
+        }
+    }
+
     private fun chooseFlavor(p: DjPersonality, intensity: Float): TransitionFlavor {
         return when (p) {
             DjPersonality.AFROBEATS -> if (intensity > 0.7f) TransitionFlavor.DROP_SWAP else TransitionFlavor.BASS_SWAP
@@ -963,7 +1120,8 @@ class DjAiEngine(
             TransitionFlavor.BASS_SWAP -> 8000L
             TransitionFlavor.SMOOTH_BLEND -> 10000L
         }
-        return (base * (0.8f + uiState.mixingIntensity * 0.6f)).toLong()
+        val mixtapeScale = if (uiState.mixtapeMode) 0.75f else 1f
+        return (base * (0.8f + uiState.mixingIntensity * 0.6f) * mixtapeScale).toLong().coerceAtLeast(1_000L)
     }
 
     private fun computeMixPointMs(active: DeckUiState, transitionDurMs: Long, uiState: DjAiUiState): Long {
@@ -1070,6 +1228,8 @@ class DjAiEngine(
             .putFloat("energyTarget", s.energyTarget)
             .putBoolean("autoDrums", s.autoDrums)
             .putBoolean("autoEffects", s.autoEffects)
+            .putBoolean("mixtapeMode", s.mixtapeMode)
+            .putInt("mixtapeSegmentSeconds", s.mixtapeSegmentSeconds)
             .putString("history", s.history.joinToString("\u001f"))
             .putString("lastAction", s.lastAction)
             .putString("armedAction", s.armedAction)
@@ -1093,6 +1253,8 @@ class DjAiEngine(
             energyTarget = prefs.getFloat("energyTarget", 0.7f),
             autoDrums = prefs.getBoolean("autoDrums", true),
             autoEffects = prefs.getBoolean("autoEffects", true),
+            mixtapeMode = prefs.getBoolean("mixtapeMode", true),
+            mixtapeSegmentSeconds = prefs.getInt("mixtapeSegmentSeconds", 105),
             history = history,
             lastAction = prefs.getString("lastAction", "").orEmpty(),
             armedAction = prefs.getString("armedAction", "").orEmpty(),
