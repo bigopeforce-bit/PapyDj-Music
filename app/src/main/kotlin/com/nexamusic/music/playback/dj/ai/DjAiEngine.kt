@@ -531,6 +531,7 @@ class DjAiEngine(
 
         ensurePlayback(st, active, standby)
         maybePrepStandby(st, active, standby, force = true)
+        if (_ui.value.mixtapeMode) parkLoadedDecks(st)
         maybePerformDrums(st, active, standby, uiState)
         maybeScheduleTransition(st, active, standby, uiState)
     }
@@ -1003,6 +1004,23 @@ class DjAiEngine(
         bpm < 124f -> 0.72f
         bpm < 135f -> 0.85f
         else -> 0.95f
+    }
+
+    /**
+     * Once a deck's duration is known (analysis loaded), park it at its hook
+     * if it is still sitting at/near 0:00.
+     */
+    private fun parkLoadedDecks(st: DjConsoleState) {
+        if (!_ui.value.mixtapeMode) return
+        val (a, b) = activeStandby(st)
+        for (d in listOf(a, b)) {
+            if (d.mediaId == null) continue
+            if (hookAnchors[d.id] != null) continue
+            val hook = controller.hookEntryMs(d.id) ?: continue
+            hookAnchors[d.id] = hook
+            val cur = deck(d.id)
+            if (cur.positionMs < hook - 2_000L) ai { controller.seekToMs(d.id, hook) }
+        }
     }
 
     /** Park a deck at its analyzed hook/drop instead of 0:00 for hook-first mixtape playback. */
