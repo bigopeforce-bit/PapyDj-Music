@@ -102,6 +102,15 @@ fun AiDjSetScreen(
         pageColor = AppTheme.colorScheme.background,
         horizontalPadding = 16.dp,
     ) {
+        if (result == null && !state.isRunning) {
+            Button(
+                onClick = { navController.navigate("autonomous_dj") },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            ) {
+                Text("AUTONOMOUS AI DJ (GENRES)")
+            }
+            HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
+        }
         when {
             result != null -> {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {

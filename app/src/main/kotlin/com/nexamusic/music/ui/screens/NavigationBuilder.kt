@@ -52,6 +52,12 @@ import com.nexamusic.music.ui.screens.artist.ArtistScreen
 import com.nexamusic.music.ui.screens.artist.ArtistSongsScreen
 import com.nexamusic.music.ui.screens.equalizer.EqScreen
 import com.nexamusic.music.ui.screens.library.AiDjSetScreen
+import com.nexamusic.music.autodj.PapyDjAutonomousDjHost
+import com.nexamusic.music.autodj.ui.AutonomousDjScreen
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.nexamusic.music.LocalDatabase
+import com.nexamusic.music.LocalPlayerConnection
 import com.nexamusic.music.ui.screens.library.LocalFolderScreen
 import com.nexamusic.music.ui.screens.library.LocalMusicScreen
 import com.nexamusic.music.ui.screens.library.LibraryScreen
@@ -645,6 +651,27 @@ fun NavGraphBuilder.navigationBuilder(
             it.arguments?.getString("seedSongId"),
             it.arguments?.getBoolean("concert") ?: false,
         )
+    }
+
+    sharedComposable("autonomous_dj") {
+        val context = LocalContext.current
+        val database = LocalDatabase.current.get()
+        val playerConnection = LocalPlayerConnection.current
+        val scope = rememberCoroutineScope()
+        if (playerConnection != null) {
+            val host = remember(playerConnection, database, context) {
+                PapyDjAutonomousDjHost(
+                    context = context.applicationContext,
+                    database = database,
+                    playerConnection = playerConnection,
+                    scope = scope,
+                )
+            }
+            AutonomousDjScreen(
+                host = host,
+                onClose = { navController.popBackStack() },
+            )
+        }
     }
 
     sharedComposable("dj_console") {
