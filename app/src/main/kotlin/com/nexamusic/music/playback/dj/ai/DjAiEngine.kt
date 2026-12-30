@@ -852,7 +852,7 @@ class DjAiEngine(
             TransitionFlavor.BACKSPIN -> ai { controller.triggerBackspin(outgoing) }
             TransitionFlavor.DROP_SWAP -> {
                 enableAiEffect(incoming, DjEffectType.REVERB)
-                enableAiEffect(outgoing, DjEffectType.FILTER)
+                enableAiEffect(outgoing, DjEffectType.BITCRUSH)
             }
             TransitionFlavor.QUICK_CUT -> {
                 enableAiEffect(outgoing, DjEffectType.DELAY)
