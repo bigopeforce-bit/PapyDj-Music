@@ -252,7 +252,7 @@ fun DjConsoleScreen(
                         Text(
                             text = when (ai.mode) {
                                 DjAiMode.AUTONOMOUS -> if (ai.mixtapeMode) {
-                                    "Mixtape Auto-Mix: hook-first ${ai.mixtapeSegmentSeconds}s segments on the live decks"
+                                    "Mixtape Auto-Mix: hook-first ${ai.mixtapeSegmentSeconds}s • auto BPM/key match • rising energy arc"
                                 } else "Auto-mixing in real time on the live decks"
                                 DjAiMode.ASSISTANT -> "Suggestions ready — you decide when to mix"
                                 DjAiMode.OFF -> "Manual mode — AI standing by"

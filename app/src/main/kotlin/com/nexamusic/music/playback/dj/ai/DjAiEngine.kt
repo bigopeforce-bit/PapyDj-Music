@@ -726,6 +726,12 @@ class DjAiEngine(
             _ui.update { it.copy(activity = "Beatmatching decks (${fromDeck.bpm.roundToInt()} → ${toDeck.bpm.roundToInt()} BPM)") }
             ai { controller.syncBpm(to) }
         }
+        // Mixtape energy arc: slight tempo nudge on the incoming deck + keep master steady.
+        if (_ui.value.mixtapeMode) {
+            val nudge = mixtapeTempoNudge()
+            ai { controller.setTempoRatio(to, nudge) }
+            _ui.update { it.copy(activity = "Beatmatched + energy arc ${"%.0f".format(mixtapeEnergyArc()*100)}% (tempo x${"%.2f".format(nudge)})") }
+        }
         val previousState = controller.state.value
         val previousCurve = previousState.crossfaderCurve
         val previousCrossfader = previousState.crossfader
@@ -771,9 +777,25 @@ class DjAiEngine(
                 _ui.update { it.copy(activity = "Applying filter sweep ${(p * 100).roundToInt()}%") }
             }
             TransitionFlavor.DROP_SWAP, TransitionFlavor.QUICK_CUT -> {
-                if (p > 0.5f) ai { controller.setEq(tr.from, -8f, 0f, 0f) } else ai { controller.setEq(tr.to, -8f, 0f, 0f) }
+                // Stuttered bass-cut build then drop the incoming deck hard at the switch.
+                if (p < 0.45f) {
+                    ai { controller.setEq(tr.to, -12f, -2f, -4f) }
+                    ai { controller.setFilter(tr.to, lerp(-0.35f, 0f, p / 0.45f)) }
+                } else if (p > 0.55f) {
+                    ai { controller.setEq(tr.from, -10f, 0f, -2f) }
+                    ai { controller.setFilter(tr.from, lerp(0f, 0.25f, (p - 0.55f) / 0.45f)) }
+                    ai { controller.setEq(tr.to, 0f, 0f, 0f) }
+                }
             }
-            else -> {}
+            TransitionFlavor.ECHO_OUT -> {
+                ai { controller.setFilter(tr.from, lerp(0f, 0.55f, p)) }
+                ai { controller.setEq(tr.from, lerp(0f, -6f, p), 0f, lerp(0f, -3f, p)) }
+                ai { controller.setEq(tr.to, lerp(-6f, 0f, p), 0f, 0f) }
+            }
+            TransitionFlavor.BACKSPIN -> {
+                ai { controller.setEq(tr.from, lerp(0f, -8f, p), 0f, 0f) }
+                ai { controller.setEq(tr.to, lerp(-8f, 0f, p), 0f, 0f) }
+            }
         }
 
         if (_ui.value.autoDrums && p > 0.45f && p < 0.55f) maybeDrumHit(force = true)
@@ -800,6 +822,11 @@ class DjAiEngine(
         logDecision("Mix complete on Deck ${tr.to.name}")
         val fresh = controller.state.value
         val (active, standby) = activeStandby(fresh)
+        // Reset outgoing deck tempo and park incoming deck at its hook for the next segment.
+        ai { controller.setTempoRatio(standby.id, 1.0f) }
+        if (_ui.value.mixtapeMode) {
+            parkAtHook(active.id, force = false)
+        }
         maybePrepStandby(fresh, active, standby, force = true)
     }
 
@@ -814,11 +841,28 @@ class DjAiEngine(
         ai { controller.setFxDepth(incoming, 0.25f + fxLevel * 0.6f) }
         ai { controller.setFxDepth(outgoing, 0.25f + fxLevel * 0.6f) }
         when (flavor) {
-            TransitionFlavor.ECHO_OUT -> enableAiEffect(outgoing, DjEffectType.DELAY)
-            TransitionFlavor.FILTER_SWEEP -> enableAiEffect(outgoing, DjEffectType.FLANGER)
+            TransitionFlavor.ECHO_OUT -> {
+                enableAiEffect(outgoing, DjEffectType.DELAY)
+                enableAiEffect(outgoing, DjEffectType.REVERB)
+            }
+            TransitionFlavor.FILTER_SWEEP -> {
+                enableAiEffect(outgoing, DjEffectType.FLANGER)
+                enableAiEffect(incoming, DjEffectType.REVERB)
+            }
             TransitionFlavor.BACKSPIN -> ai { controller.triggerBackspin(outgoing) }
-            TransitionFlavor.DROP_SWAP -> enableAiEffect(incoming, DjEffectType.REVERB)
-            else -> {}
+            TransitionFlavor.DROP_SWAP -> {
+                enableAiEffect(incoming, DjEffectType.REVERB)
+                enableAiEffect(outgoing, DjEffectType.FILTER)
+            }
+            TransitionFlavor.QUICK_CUT -> {
+                enableAiEffect(outgoing, DjEffectType.DELAY)
+            }
+            TransitionFlavor.BASS_SWAP -> {
+                enableAiEffect(incoming, DjEffectType.REVERB)
+            }
+            TransitionFlavor.SMOOTH_BLEND -> {
+                enableAiEffect(incoming, DjEffectType.REVERB)
+            }
         }
     }
 
@@ -1057,6 +1101,12 @@ class DjAiEngine(
     private fun mixtapeEnergyArc(): Float {
         val elapsedMin = (System.currentTimeMillis() - mixtapeStartedAtMs.coerceAtLeast(1L)) / 60_000f
         return (0.55f + (elapsedMin / 35f) * 0.35f + mixtapeMixCount * 0.012f).coerceIn(0.55f, 0.98f)
+    }
+
+    /** Slight tempo ramp across the set (Amapiano ~112 -> hype ~124 feel) for mixtape mode. */
+    private fun mixtapeTempoNudge(): Float {
+        val arc = mixtapeEnergyArc()
+        return (0.99f + (arc - 0.55f) * 0.08f).coerceIn(0.98f, 1.04f)
     }
 
     private fun effectiveEnergyTarget(uiState: DjAiUiState): Float =
