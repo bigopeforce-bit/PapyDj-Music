@@ -745,6 +745,11 @@ class DjAiEngine(
             toDeck.eqLowDb, toDeck.eqMidDb, toDeck.eqHighDb, toDeck.filterPosition,
         )
         if (_ui.value.mixtapeMode) mixtapeMixCount++
+        // Pre-drop riser / hype accent at the start of the handoff (mixtape energy).
+        if (_ui.value.mixtapeMode && _ui.value.autoDrums && mixtapeEnergyArc() > 0.62f) {
+            val accent = if (mixtapeEnergyArc() > 0.82f) DjSamplePad.AIRHORN else DjSamplePad.RISER
+            ai { controller.triggerSample(accent) }
+        }
         _ui.update {
             it.copy(
                 activity = "MIXTAPE AUTO-MIX ${from.name}→${to.name} (${flavor.label})",
@@ -925,7 +930,13 @@ class DjAiEngine(
     private fun maybeDrumHit(force: Boolean) {
         val now = System.currentTimeMillis()
         if (!force && now - lastDrumAtMs < 2000) return
-        ai { controller.triggerSample(DjSamplePad.HYPE) }
+        val pad = when (_ui.value.personality) {
+            DjPersonality.AMAPIANO -> DjSamplePad.KICK
+            DjPersonality.HIP_HOP -> DjSamplePad.HYPE
+            DjPersonality.EDM, DjPersonality.CLUB -> DjSamplePad.RISER
+            else -> DjSamplePad.HYPE
+        }
+        ai { controller.triggerSample(pad) }
         lastDrumAtMs = now
     }
 
@@ -942,6 +953,9 @@ class DjAiEngine(
             if (active.camelotKey != null && next?.camelotKey != null) {
                 val d = harmonicDistance(active.camelotKey, next.camelotKey)
                 add(if (d <= 1) "Harmonic match ${active.camelotKey}→${next.camelotKey}" else "Key move ${active.camelotKey}→${next.camelotKey}")
+            }
+            if (_ui.value.mixtapeMode) {
+                add("Energy arc ${"%.0f".format(mixtapeEnergyArc()*100)}% • hook ${_ui.value.mixtapeSegmentSeconds}s")
             }
             if (rem > 0) add("Mix window in ~${(max(0, rem / 1000 - 15)).toInt()}s")
             add("Style: ${_ui.value.personality.label} • ${flavorFor(_ui.value).label}${if (_ui.value.mixtapeMode) " • Mixtape" else ""}")
@@ -995,7 +1009,15 @@ class DjAiEngine(
         if (candidates.isEmpty()) return null
         val targetBpm = active.bpm.takeIf { it > 0f } ?: candidates.firstOrNull { it.bpm > 0f }?.bpm ?: 120f
         val targetEnergy = effectiveEnergyTarget(_ui.value)
-        return candidates.minByOrNull { row -> scoreCandidate(row, targetBpm, active.camelotKey, targetEnergy) }
+        val preferred = if (_ui.value.mixtapeMode && mixtapeEnergyArc() > 0.78f) 120f else 116f
+        return candidates.minByOrNull { row ->
+            val base = scoreCandidate(row, targetBpm, active.camelotKey, targetEnergy)
+            // In the hype portion of a mixtape, nudge selection toward faster tracks.
+            val hypeBias = if (_ui.value.mixtapeMode && row.bpm > 0f && mixtapeEnergyArc() > 0.75f) {
+                -(((row.bpm - preferred) / 20f).coerceIn(-1f, 1f))
+            } else 0f
+            base + hypeBias
+        }
     }
 
     private fun scoreCandidate(row: QueueTrackRow, targetBpm: Float, activeKey: String?, targetEnergy: Float): Float {
@@ -1120,6 +1142,7 @@ class DjAiEngine(
 
     /** Rotates bass swaps, quick cuts, echo outs and drop swaps to mirror a live mixtape. */
     private fun chooseMixtapeFlavor(uiState: DjAiUiState): TransitionFlavor {
+        val arc = mixtapeEnergyArc()
         val pattern = when (uiState.personality) {
             DjPersonality.AMAPIANO, DjPersonality.AFROBEATS -> listOf(
                 TransitionFlavor.BASS_SWAP, TransitionFlavor.QUICK_CUT, TransitionFlavor.ECHO_OUT,
@@ -1138,7 +1161,8 @@ class DjAiEngine(
         val idx = mixtapeMixCount % pattern.size
         val base = pattern[idx]
         return when {
-            mixtapeEnergyArc() > 0.84f && idx % 2 == 0 -> TransitionFlavor.DROP_SWAP
+            arc > 0.84f && idx % 2 == 0 -> TransitionFlavor.DROP_SWAP
+            arc > 0.75f && base == TransitionFlavor.ECHO_OUT -> TransitionFlavor.DROP_SWAP
             uiState.mixingIntensity < 0.25f && base == TransitionFlavor.QUICK_CUT -> TransitionFlavor.SMOOTH_BLEND
             else -> base
         }
