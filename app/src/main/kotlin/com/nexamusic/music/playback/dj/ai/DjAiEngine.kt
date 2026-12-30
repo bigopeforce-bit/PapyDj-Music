@@ -729,8 +729,9 @@ class DjAiEngine(
         // Mixtape energy arc: slight tempo nudge on the incoming deck + keep master steady.
         if (_ui.value.mixtapeMode) {
             val nudge = mixtapeTempoNudge()
-            ai { controller.setTempo(to, nudge) }
-            _ui.update { it.copy(activity = "Beatmatched + energy arc ${"%.0f".format(mixtapeEnergyArc()*100)}% (tempo x${"%.2f".format(nudge)})") }
+            val ratio = (deck(to).tempoRatio * nudge).coerceIn(0.85f, 1.15f)
+            ai { controller.setTempo(to, ratio) }
+            _ui.update { it.copy(activity = "Beatmatched + energy arc ${"%.0f".format(mixtapeEnergyArc()*100)}% (tempo x${"%.2f".format(ratio)})") }
         }
         val previousState = controller.state.value
         val previousCurve = previousState.crossfaderCurve
