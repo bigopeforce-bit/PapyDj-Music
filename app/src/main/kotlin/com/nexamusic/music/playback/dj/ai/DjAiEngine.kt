@@ -729,7 +729,7 @@ class DjAiEngine(
         // Mixtape energy arc: slight tempo nudge on the incoming deck + keep master steady.
         if (_ui.value.mixtapeMode) {
             val nudge = mixtapeTempoNudge()
-            ai { controller.setTempoRatio(to, nudge) }
+            ai { controller.setTempo(to, nudge) }
             _ui.update { it.copy(activity = "Beatmatched + energy arc ${"%.0f".format(mixtapeEnergyArc()*100)}% (tempo x${"%.2f".format(nudge)})") }
         }
         val previousState = controller.state.value
@@ -823,7 +823,7 @@ class DjAiEngine(
         val fresh = controller.state.value
         val (active, standby) = activeStandby(fresh)
         // Reset outgoing deck tempo and park incoming deck at its hook for the next segment.
-        ai { controller.setTempoRatio(standby.id, 1.0f) }
+        ai { controller.setTempo(standby.id, 1.0f) }
         if (_ui.value.mixtapeMode) {
             parkAtHook(active.id, force = false)
         }
