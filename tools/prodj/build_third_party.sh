@@ -122,7 +122,7 @@ exec "$TOOLCHAIN/bin/${target}${API}-clang" --target=${target}${API} --sysroot="
 EOF
   cat > "$wrapper/clang++" <<EOF
 #!/usr/bin/env bash
-exec "$TOOLCHAIN/bin/${target}${API}-clang++" --target=${target}${API} --sysroot="$TOOLCHAIN/sysroot" -std=c++11 "\$@"
+exec "$TOOLCHAIN/bin/${target}${API}-clang++" --target=${target}${API} --sysroot="$TOOLCHAIN/sysroot" "\$@"
 EOF
   ln -sf "$TOOLCHAIN/bin/llvm-ar" "$wrapper/ar"
   ln -sf "$TOOLCHAIN/bin/llvm-ranlib" "$wrapper/ranlib"
