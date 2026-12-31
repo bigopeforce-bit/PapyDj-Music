@@ -80,7 +80,7 @@ EOF
     -Ddefault_library=static -Dfft=builtin -Dresampler=builtin \
     -Djni=disabled -Dcmdline=disabled -Dtests=disabled -Dvamp=disabled \
     -Dladspa=disabled -Dlv2=disabled
-  meson compile -C "$WORK/rb-build-$abi" --quiet
+  meson compile -C "$WORK/rb-build-$abi" >/dev/null
   mkdir -p "$TP/rubberband/lib/$abi"
   cp "$WORK/rb-build-$abi/librubberband.a" "$TP/rubberband/lib/$abi/librubberband.a"
 done
