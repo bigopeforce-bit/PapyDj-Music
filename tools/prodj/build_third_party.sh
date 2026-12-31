@@ -127,6 +127,8 @@ EOF
   ln -sf "$TOOLCHAIN/bin/llvm-ar" "$wrapper/ar"
   ln -sf "$TOOLCHAIN/bin/llvm-ranlib" "$wrapper/ranlib"
   chmod +x "$wrapper/clang" "$wrapper/clang++"
+  echo "==> waf wrapper for $abi:"
+  ls -la "$wrapper"
 
   (
     cd "$WORK/essentia"
