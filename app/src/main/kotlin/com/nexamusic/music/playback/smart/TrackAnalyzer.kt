@@ -452,6 +452,7 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
     private class Structural(
         val features: TrackFeatures.Features?,
         val decodedShort: Boolean = false,
+        val essentia: com.nexamusic.music.prodj.EssentiaAnalysis? = null,
     )
 
     private fun structure(
@@ -498,7 +499,15 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
             pcm.samples
         }
 
-        return Structural(TrackFeatures.analyze(samples, effectiveDuration))
+        val essentia = runCatching {
+            if (com.nexamusic.music.prodj.ProDjNative.status().essentia) {
+                val limit = kotlin.math.min(samples.size, structRate * 240)
+                val slice = if (limit == samples.size) samples else samples.copyOf(limit)
+                com.nexamusic.music.prodj.ProDjNative.analyzeEssentia(slice, structRate)
+            } else null
+        }.onFailure { Log.d(TAG, "Essentia analysis skipped: ${it.message}") }.getOrNull()
+
+        return Structural(TrackFeatures.analyze(samples, effectiveDuration), essentia = essentia)
     }
 
     /** A song file on the device is read in place; there is no cache copy to wait for. */
@@ -554,39 +563,47 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
                 "vocalMask=${if (head?.vocalMask != null || tail?.vocalMask != null) "model" else "dsp"}",
         )
 
-        return WholeTrack(
-                TrackAnalysis(
-                    status = TrackAnalysis.STATUS_READY,
-                    trackId = trackId,
-                    duration = effectiveDuration,
-                    contentEndTime = features.contentEndTime.takeIf { it > 0 } ?: effectiveDuration,
-                    bpm = leading?.bpm ?: features.bpm,
-                beatInterval = leading?.beatInterval ?: features.beatInterval,
-                beatConfidence = leading?.beatConfidence ?: features.beatConfidence,
-                downbeats = (headGrid?.downbeats.orEmpty() + tailGrid?.downbeats.orEmpty())
-                    .ifEmpty { features.downbeats }
-                    .sorted(),
-                firstBeat = headGrid?.firstBeat ?: features.firstBeat,
-                phraseBoundaries = features.phraseBoundaries,
-                key = features.key,
-                keyConfidence = features.keyConfidence,
-                audibleStartTime = features.audibleStartTime,
-                pickupTime = features.pickupTime,
-                introEndTime = features.introEndTime,
-                outroStartTime = features.outroStartTime,
-                mixInTime = features.mixInTime,
-                mixOutTime = features.mixOutTime,
-                mixInCandidates = features.mixInCandidates,
-                mixOutCandidates = features.mixOutCandidates,
-                energyCurve = features.energyCurve,
-                lowEnergyCurve = features.lowEnergyCurve,
-                // Keep DSP estimates wherever the model has no measurements.
-                vocalActivityMask = StemVocalMask.forTrack(appContext, trackId, features.energyCurve)
-                    ?: mergeMasks(features.energyCurve.size, head?.vocalMask, tail?.vocalMask)
-                    ?: features.vocalActivityMask,
-                vocalProbability = features.vocalProbability,
-            ),
+        var analysis = TrackAnalysis(
+            status = TrackAnalysis.STATUS_READY,
+            trackId = trackId,
+            duration = effectiveDuration,
+            contentEndTime = features.contentEndTime.takeIf { it > 0 } ?: effectiveDuration,
+            bpm = leading?.bpm ?: features.bpm,
+            beatInterval = leading?.beatInterval ?: features.beatInterval,
+            beatConfidence = leading?.beatConfidence ?: features.beatConfidence,
+            downbeats = (headGrid?.downbeats.orEmpty() + tailGrid?.downbeats.orEmpty())
+                .ifEmpty { features.downbeats }
+                .sorted(),
+            firstBeat = headGrid?.firstBeat ?: features.firstBeat,
+            phraseBoundaries = features.phraseBoundaries,
+            key = features.key,
+            keyConfidence = features.keyConfidence,
+            audibleStartTime = features.audibleStartTime,
+            pickupTime = features.pickupTime,
+            introEndTime = features.introEndTime,
+            outroStartTime = features.outroStartTime,
+            mixInTime = features.mixInTime,
+            mixOutTime = features.mixOutTime,
+            mixInCandidates = features.mixInCandidates,
+            mixOutCandidates = features.mixOutCandidates,
+            energyCurve = features.energyCurve,
+            lowEnergyCurve = features.lowEnergyCurve,
+            // Keep DSP estimates wherever the model has no measurements.
+            vocalActivityMask = StemVocalMask.forTrack(appContext, trackId, features.energyCurve)
+                ?: mergeMasks(features.energyCurve.size, head?.vocalMask, tail?.vocalMask)
+                ?: features.vocalActivityMask,
+            vocalProbability = features.vocalProbability,
         )
+        val essentia = structural.essentia
+        if (essentia != null) {
+            val merged = com.nexamusic.music.prodj.EssentiaFusion.merge(analysis, essentia)
+            if (merged != analysis) {
+                Log.d(TAG, "Essentia merged for $trackId: bpm=${merged.bpm} key=${merged.key} (src bpm=${essentia.bpm} conf=${essentia.beatConfidence})")
+                analysis = merged
+            }
+        }
+
+        return WholeTrack(analysis)
     }
 
     /**

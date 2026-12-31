@@ -81,6 +81,8 @@ class App : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // Optional Pro DJ native backends (Oboe/Essentia/RubberBand). Safe no-op if libs absent.
+        com.nexamusic.music.prodj.ProDjNative.initialize()
         com.music.spotify.SpotifyAuth.initialize(this)
         // The recovery activity runs in its own process. Do not reopen the database,
         // preferences, native caches or playback integrations that may have crashed.
