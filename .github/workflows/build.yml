@@ -24,6 +24,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install native third-party build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libeigen3-dev pkg-config
+
+      - name: Cache Pro DJ third-party libraries
+        id: prodj-cache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/cpp/third_party
+          key: prodj-third-party-v1-${{ hashFiles('scripts/build_prodj_third_party.sh') }}-ndk27
+
+      - name: Build Pro DJ third-party libraries (Oboe, Rubber Band, Essentia)
+        if: steps.prodj-cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: bash scripts/build_prodj_third_party.sh
+
       - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:

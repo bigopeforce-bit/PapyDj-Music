@@ -149,6 +149,7 @@ class DjRemixDeckController(
     private val recorderFor: (Player) -> DjMixRecorderAudioProcessor?,
     private val vocalSuppressionFor: (Player) -> VocalSuppressionAudioProcessor? = { null },
     private val modulationFor: (Player) -> DjModulationAudioProcessor? = { null },
+    private val stretchFor: (Player) -> com.nexamusic.music.prodj.ProDjStretchAudioProcessor? = { null },
     private val seedQueue: (suspend () -> Int)? = null,
 ) {
     private val _state = MutableStateFlow(DjConsoleState())
@@ -933,6 +934,19 @@ class DjRemixDeckController(
     }
 
     private fun applyPlaybackParams(player: ExoPlayer, speed: Float, keyLock: Boolean) {
+        val stretch = stretchFor(player)
+        val safeRatio = com.nexamusic.music.prodj.ProDjTempoPolicy.allowedRatio(1.0, speed.toDouble(), 0.9)
+        if (stretch != null && keyLock && safeRatio != null &&
+            com.nexamusic.music.prodj.ProDjNative.status().rubberBand
+        ) {
+            // Native Rubber Band handles key-locked beatmatch within the safe +/-8% policy,
+            // so SonicAudioProcessor in Media3's chain stays at 1.0 to avoid double stretching.
+            stretch.keyLock = true
+            stretch.timeRatio = speed.toDouble()
+            player.playbackParameters = PlaybackParameters(1f, 1f)
+            return
+        }
+        stretch?.timeRatio = 1.0
         val pitch = if (keyLock) 1f else speed
         player.playbackParameters = PlaybackParameters(speed, pitch)
     }

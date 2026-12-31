@@ -216,6 +216,7 @@ import com.nexamusic.music.playback.dj.DjEngine
 import com.nexamusic.music.playback.dj.DjRemixDeckController
 import com.nexamusic.music.playback.audio.DelayAudioProcessor
 import com.nexamusic.music.playback.audio.DjFilterAudioProcessor
+import com.nexamusic.music.prodj.ProDjStretchAudioProcessor
 import com.nexamusic.music.playback.audio.DjTailAudioProcessor
 import com.nexamusic.music.playback.audio.DjAmbienceAudioProcessor
 import com.nexamusic.music.playback.audio.DjMixRecorderAudioProcessor
@@ -508,6 +509,7 @@ class MusicService :
     private val playerVocalSuppressionProcessors = HashMap<Player, VocalSuppressionAudioProcessor>()
     private val playerMixRecorders = HashMap<Player, DjMixRecorderAudioProcessor>()
     private val playerModulationProcessors = HashMap<Player, DjModulationAudioProcessor>()
+    private val playerProDjStretchProcessors = HashMap<Player, ProDjStretchAudioProcessor>()
     private val djMixRecorder = DjMixTapeRecorder()
 
     private val instantSilenceSkipEnabled = MutableStateFlow(false)
@@ -585,6 +587,7 @@ class MusicService :
             recorderFor = { target -> playerMixRecorders[target] },
             vocalSuppressionFor = { target -> playerVocalSuppressionProcessors[target] },
             modulationFor = { target -> playerModulationProcessors[target] },
+            stretchFor = { target -> playerProDjStretchProcessors[target] },
             seedQueue = { seedAutoDjQueue() },
         )
     }
@@ -1482,6 +1485,7 @@ class MusicService :
         val djAmbience = DjAmbienceAudioProcessor()
         val djModulation = DjModulationAudioProcessor()
         val djRecorder = DjMixRecorderAudioProcessor(djMixRecorder)
+        val proDjStretch = ProDjStretchAudioProcessor()
         val spatialProcessor = SpatialAudioProcessor()
         val effectStyleProcessor = AudioEffectStyleProcessor()
         val vocalSuppressionProcessor = VocalSuppressionAudioProcessor()
@@ -1497,7 +1501,7 @@ class MusicService :
             .setRenderersFactory(
                 streamResolver.createRenderersFactory(
                     eqProcessor, silenceProcessor, stallWatchdog, bpmAnalyzer, spatialProcessor, effectStyleProcessor, vocalSuppressionProcessor,
-                    djFilter, djTail, djDelay, djAmbience, djModulation, djRecorder, analysisOnly,
+                    djFilter, djTail, djDelay, djAmbience, djModulation, djRecorder, proDjStretch, analysisOnly,
                 )
             )
             .setLoadControl(
@@ -1534,6 +1538,7 @@ class MusicService :
             playerVocalSuppressionProcessors[player] = vocalSuppressionProcessor
             playerModulationProcessors[player] = djModulation
             playerMixRecorders[player] = djRecorder
+            playerProDjStretchProcessors[player] = proDjStretch
             if (role == PlayerRole.SESSION || djMixRecorder.activeProcessor == null) {
                 djMixRecorder.activeProcessor = djRecorder
             }
@@ -1558,6 +1563,7 @@ class MusicService :
         playerVocalSuppressionProcessors.remove(target)
         playerModulationProcessors.remove(target)
         playerMixRecorders.remove(target)
+        playerProDjStretchProcessors.remove(target)?.reset()
         target.release()
     }
 
@@ -4061,6 +4067,7 @@ class MusicService :
             djAmbience: DjAmbienceAudioProcessor,
             djModulation: DjModulationAudioProcessor,
             djRecorder: DjMixRecorderAudioProcessor,
+            proDjStretch: ProDjStretchAudioProcessor,
             analysisOnly: Boolean,
         ) =
             object : NextRenderersFactory(this@MusicService) {
@@ -4080,6 +4087,7 @@ class MusicService :
                                 silenceProcessor,
                                 stallWatchdog,
                                 bpmAnalyzer,
+                                proDjStretch,
                                 // After the analyzer so BPM/key detection still sees the
                                 // untouched mix, before the DJ chain so a transition's own
                                 // low end isn't fed back in by the widener's crossfeed.
