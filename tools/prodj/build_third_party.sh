@@ -85,7 +85,7 @@ EOF
   cp "$WORK/rb-build-$abi/librubberband.a" "$TP/rubberband/lib/$abi/librubberband.a"
 done
 
-echo "==> Essentia (upstream waf, static, KISS FFT)"
+echo "==> Essentia (upstream waf, static, KISS FFT, minimal algorithm set)"
 if ! pkg-config --exists eigen3; then
   echo "eigen3 headers are required (install libeigen3-dev)" >&2
   exit 1
@@ -93,6 +93,10 @@ fi
 if [[ ! -d "$WORK/essentia/.git" ]]; then
   git clone --quiet --depth 1 https://github.com/MTG/essentia.git "$WORK/essentia"
 fi
+# Transitive closure of RhythmExtractor2013 (multifeature) and KeyExtractor,
+# computed from Essentia's AlgorithmFactory::create() calls. Building only these
+# keeps CI disk usage and build time low instead of compiling all 283 algos.
+ESSENTIA_ALGOS="AutoCorrelation,BeatTrackerDegara,BeatTrackerMultiFeature,BpmRubato,CartesianToPolar,ERBBands,FFT,Flux,FrameCutter,HFC,HPCP,IIR,Key,KeyExtractor,Magnitude,MelBands,MovingAverage,NoiseAdder,OnsetDetection,OnsetDetectionGlobal,PeakDetection,RhythmExtractor2013,Scale,SpectralPeaks,SpectralWhitening,Spectrum,TempoTapDegara,TempoTapMaxAgreement,TriangularBands,Windowing"
 # Copy Eigen headers to a non-/usr path so NDK's --sysroot does not rewrite -I.
 EIGEN_INC="$(pkg-config --variable=includedir eigen3)"
 rm -rf "$WORK/eigen" "$WORK/pc" && mkdir -p "$WORK/eigen/include/eigen3" "$WORK/pc"
@@ -127,10 +131,11 @@ EOF
     export PKG_CONFIG_PATH="$WORK/pc"
     export CXXFLAGS="-fPIC -std=c++11 -I$WORK/eigen/include/eigen3"
     export CFLAGS="-fPIC"
-    ./waf clean >/dev/null 2>&1 || true
+    rm -rf build
     ./waf configure --cross-compile-android --build-static --lightweight= --fft=KISS \
-      --ignore-algos=LPC --prefix="$TP/essentia"
-    ./waf -j"$(nproc 2>/dev/null || echo 4)"
+      --mode=default --include-algos="$ESSENTIA_ALGOS" \
+      --ignore-algos=Spline,CubicSpline,NNLSChroma,SNR --prefix="$TP/essentia"
+    ./waf -j2
   )
   mkdir -p "$TP/essentia/lib/$abi"
   cp "$WORK/essentia/build/src/libessentia.a" "$TP/essentia/lib/$abi/libessentia.a"
@@ -139,6 +144,7 @@ EOF
     cp -R "$WORK/essentia/src/essentia" "$TP/essentia/include/"
     cp "$WORK/essentia/src/version.h" "$TP/essentia/include/essentia/"
   fi
+  rm -rf "$WORK/essentia/build"
 done
 
 echo "==> Pro DJ third-party libraries ready at $TP"

@@ -32,13 +32,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/src/main/cpp/third_party
-          key: prodj-third-party-v1-${{ hashFiles('tools/prodj/build_third_party.sh') }}-ndk27
+          key: prodj-third-party-v2-${{ hashFiles('tools/prodj/build_third_party.sh') }}-ndk27
 
       - name: Build Pro DJ third-party libraries (Oboe, Rubber Band, Essentia)
         if: steps.prodj-cache.outputs.cache-hit != 'true'
         env:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-        run: bash tools/prodj/build_third_party.sh
+        run: |
+          df -h / /tmp
+          bash tools/prodj/build_third_party.sh
+          df -h / /tmp
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
