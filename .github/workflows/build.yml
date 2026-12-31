@@ -40,8 +40,10 @@ jobs:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           df -h / /tmp
+          df -h / /tmp >> "$GITHUB_STEP_SUMMARY"
           bash tools/prodj/build_third_party.sh
           df -h / /tmp
+          df -h / /tmp >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5

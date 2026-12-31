@@ -51,9 +51,11 @@ done
 
 echo "==> Rubber Band (upstream meson, static)"
 python3 -m pip install --quiet --disable-pip-version-check meson ninja
-if [[ ! -d "$WORK/rubberband/.git" ]]; then
-  git clone --quiet --depth 1 https://github.com/breakfastquay/rubberband.git "$WORK/rubberband"
+if [[ ! -f "$WORK/rubberband.tar.gz" ]]; then
+  curl -fsSL "https://github.com/breakfastquay/rubberband/archive/refs/heads/master.tar.gz" -o "$WORK/rubberband.tar.gz"
 fi
+rm -rf "$WORK/rubberband" && mkdir -p "$WORK/rubberband"
+tar -xzf "$WORK/rubberband.tar.gz" -C "$WORK/rubberband" --strip-components=1
 mkdir -p "$TP/rubberband/include"
 cp -R "$WORK/rubberband/rubberband" "$TP/rubberband/include/"
 for abi in "${ABIS[@]}"; do
@@ -83,6 +85,7 @@ EOF
   meson compile -C "$WORK/rb-build-$abi" >/dev/null
   mkdir -p "$TP/rubberband/lib/$abi"
   cp "$WORK/rb-build-$abi/librubberband.a" "$TP/rubberband/lib/$abi/librubberband.a"
+  rm -rf "$WORK/rb-build-$abi"
 done
 
 echo "==> Essentia (upstream waf, static, KISS FFT, minimal algorithm set)"
@@ -90,25 +93,16 @@ if ! pkg-config --exists eigen3; then
   echo "eigen3 headers are required (install libeigen3-dev)" >&2
   exit 1
 fi
-if [[ ! -d "$WORK/essentia/.git" ]]; then
-  git clone --quiet --depth 1 https://github.com/MTG/essentia.git "$WORK/essentia"
+if [[ ! -f "$WORK/essentia.tar.gz" ]]; then
+  curl -fsSL "https://github.com/MTG/essentia/archive/refs/heads/master.tar.gz" -o "$WORK/essentia.tar.gz"
 fi
+rm -rf "$WORK/essentia" && mkdir -p "$WORK/essentia"
+tar -xzf "$WORK/essentia.tar.gz" -C "$WORK/essentia" --strip-components=1
 # Transitive closure of RhythmExtractor2013 (multifeature) and KeyExtractor,
 # computed from Essentia's AlgorithmFactory::create() calls. Building only these
 # keeps CI disk usage and build time low instead of compiling all 283 algos.
 ESSENTIA_ALGOS="AutoCorrelation,BeatTrackerDegara,BeatTrackerMultiFeature,BpmRubato,CartesianToPolar,ERBBands,FFT,Flux,FrameCutter,HFC,HPCP,IIR,Key,KeyExtractor,Magnitude,MelBands,MovingAverage,NoiseAdder,OnsetDetection,OnsetDetectionGlobal,PeakDetection,RhythmExtractor2013,Scale,SpectralPeaks,SpectralWhitening,Spectrum,TempoTapDegara,TempoTapMaxAgreement,TriangularBands,Windowing"
-# Copy Eigen headers to a non-/usr path so NDK's --sysroot does not rewrite -I.
 EIGEN_INC="$(pkg-config --variable=includedir eigen3)"
-rm -rf "$WORK/eigen" "$WORK/pc" && mkdir -p "$WORK/eigen/include/eigen3" "$WORK/pc"
-cp -R "$EIGEN_INC/." "$WORK/eigen/include/eigen3/"
-cat > "$WORK/pc/eigen3.pc" <<EOF
-prefix=$WORK/eigen
-includedir=\${prefix}/include/eigen3
-Name: eigen3
-Description: Eigen header-only linear algebra
-Version: 3.4.0
-Cflags: -I\${includedir}
-EOF
 for abi in "${ABIS[@]}"; do
   target="$(abi_target "$abi")"
   wrapper="$WORK/waf-bin-$abi"
@@ -128,8 +122,7 @@ EOF
   (
     cd "$WORK/essentia"
     export PATH="$wrapper:$PATH"
-    export PKG_CONFIG_PATH="$WORK/pc"
-    export CXXFLAGS="-fPIC -std=c++11 -I$WORK/eigen/include/eigen3"
+    export CXXFLAGS="-fPIC -std=c++11 -I$EIGEN_INC"
     export CFLAGS="-fPIC"
     rm -rf build
     ./waf configure --cross-compile-android --build-static --lightweight= --fft=KISS \
@@ -149,3 +142,5 @@ done
 
 echo "==> Pro DJ third-party libraries ready at $TP"
 find "$TP" -name '*.a' -o -name '*.so' | sort
+echo "==> disk usage after third-party build:"
+df -h / /tmp || true
