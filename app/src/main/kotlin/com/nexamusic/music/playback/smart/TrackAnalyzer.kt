@@ -503,7 +503,7 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
             if (com.nexamusic.music.prodj.ProDjNative.status().essentia) {
                 val limit = minOf(samples.size, (structRate * 240).toInt())
                 val slice = if (limit == samples.size) samples else samples.copyOf(limit)
-                com.nexamusic.music.prodj.ProDjNative.analyzeEssentia(slice, structRate)
+                com.nexamusic.music.prodj.ProDjNative.analyzeEssentia(slice, structRate.toInt())
             } else null
         }.onFailure { Log.d(TAG, "Essentia analysis skipped: ${it.message}") }.getOrNull()
 
