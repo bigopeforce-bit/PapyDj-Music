@@ -38,7 +38,7 @@ target_link_options(nexamusic_analysis PRIVATE "-Wl,-z,max-page-size=16384")
 
 # --- PAPYDJ Pro DJ (Oboe + Essentia + Rubber Band) optional adapter ---
 # Builds when the third-party headers/libs are present for the target ABI
-# (see scripts/build_prodj_third_party.sh). Existing nexamusic_analysis is unchanged.
+# (see tools/prodj/build_third_party.sh). Existing nexamusic_analysis is unchanged.
 set(PAPYDJ_THIRD_PARTY "${CMAKE_CURRENT_SOURCE_DIR}/../third_party")
 set(PAPYDJ_TP_INCLUDE "${PAPYDJ_THIRD_PARTY}")
 set(PAPYDJ_TP_LIB "${PAPYDJ_THIRD_PARTY}")
