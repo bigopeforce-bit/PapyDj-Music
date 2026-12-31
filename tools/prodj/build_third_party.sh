@@ -12,11 +12,20 @@ API=26
 OBOE_VERSION=1.9.0
 
 ANDROID_SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$ROOT/.android-sdk}}"
-NDK="${ANDROID_NDK_HOME:-$ANDROID_SDK/ndk/27.0.12077973}"
+if [[ -z "${ANDROID_NDK_HOME:-}" ]]; then
+  if [[ -d "$ANDROID_SDK/ndk/27.0.12077973" ]]; then
+    NDK="$ANDROID_SDK/ndk/27.0.12077973"
+  else
+    NDK="$(ls -1 "$ANDROID_SDK/ndk" 2>/dev/null | sort -V | tail -1)"
+  fi
+fi
+NDK="${ANDROID_NDK_HOME:-$NDK}"
 TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64"
 
 if [[ ! -x "$TOOLCHAIN/bin/clang" ]]; then
   echo "NDK clang not found at $TOOLCHAIN/bin/clang (set ANDROID_SDK_ROOT / ANDROID_NDK_HOME)" >&2
+  ls -la "$ANDROID_SDK" 2>/dev/null || true
+  find "$ANDROID_SDK/ndk" -maxdepth 4 -name clang 2>/dev/null | head -5 || true
   exit 1
 fi
 
