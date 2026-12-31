@@ -501,7 +501,7 @@ class TrackAnalyzer(context: Context, private val cache: AudioCache) {
 
         val essentia = runCatching {
             if (com.nexamusic.music.prodj.ProDjNative.status().essentia) {
-                val limit = kotlin.math.min(samples.size, structRate * 240)
+                val limit = minOf(samples.size, (structRate * 240).toInt())
                 val slice = if (limit == samples.size) samples else samples.copyOf(limit)
                 com.nexamusic.music.prodj.ProDjNative.analyzeEssentia(slice, structRate)
             } else null
