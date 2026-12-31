@@ -53,7 +53,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: prodj-third-party-log
-          path: ${{ runner.temp }}/prodj-third-party.log
+          path: |
+            ${{ runner.temp }}/prodj-third-party.log
+            ${{ runner.temp }}/waf-config.log
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5

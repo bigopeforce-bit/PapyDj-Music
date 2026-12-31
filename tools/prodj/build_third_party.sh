@@ -129,6 +129,9 @@ EOF
   chmod +x "$wrapper/clang" "$wrapper/clang++"
   echo "==> waf wrapper for $abi:"
   ls -la "$wrapper"
+  echo "==> wrapper sanity (clang / clang++):"
+  if "$wrapper/clang" --version >/dev/null 2>&1; then echo "clang ok"; else echo "clang broken"; fi
+  if "$wrapper/clang++" --version >/dev/null 2>&1; then echo "clang++ ok"; else echo "clang++ broken"; fi
 
   (
     cd "$WORK/essentia"
@@ -138,8 +141,8 @@ EOF
     rm -rf build
     ./waf configure --cross-compile-android --build-static --lightweight= --fft=KISS \
       --mode=default --include-algos="$ESSENTIA_ALGOS" \
-      --ignore-algos=Spline,CubicSpline,NNLSChroma,SNR --prefix="$TP/essentia"
-    ./waf -j2
+      --ignore-algos=Spline,CubicSpline,NNLSChroma,SNR --prefix="$TP/essentia" || cp -f build/config.log "$RUNNER_TEMP/waf-config.log" 2>/dev/null || true
+    ./waf -j2 || cp -f build/config.log "$RUNNER_TEMP/waf-config.log" 2>/dev/null || true
   )
   mkdir -p "$TP/essentia/lib/$abi"
   cp "$WORK/essentia/build/src/libessentia.a" "$TP/essentia/lib/$abi/libessentia.a"
