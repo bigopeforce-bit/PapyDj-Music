@@ -150,6 +150,9 @@ EOF
     mkdir -p "$TP/essentia/include"
     cp -R "$WORK/essentia/src/essentia" "$TP/essentia/include/"
     cp "$WORK/essentia/src/version.h" "$TP/essentia/include/essentia/"
+    # essentia/types.h includes Eigen headers; ship them so the JNI adapter
+    # can compile without host include paths.
+    cp -R "$EIGEN_INC/Eigen" "$EIGEN_INC/unsupported" "$TP/essentia/include/"
   fi
   rm -rf "$WORK/essentia/build"
 done

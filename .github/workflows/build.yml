@@ -32,7 +32,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/src/main/cpp/third_party
-          key: prodj-third-party-v4-${{ hashFiles('tools/prodj/build_third_party.sh') }}-ndk27
+          key: prodj-third-party-v5-${{ hashFiles('tools/prodj/build_third_party.sh') }}-ndk27
 
       - name: Build Pro DJ third-party libraries (Oboe, Rubber Band, Essentia)
         if: steps.prodj-cache.outputs.cache-hit != 'true'
