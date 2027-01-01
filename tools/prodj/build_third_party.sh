@@ -4,7 +4,7 @@
 # Outputs headers and per-ABI libraries under app/src/main/cpp/third_party/.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TP="$ROOT/app/src/main/cpp/third_party"
 WORK="${PRODJ_BUILD_WORK:-/tmp/opencode/prodj-third-party}"
 ABIS=(arm64-v8a x86_64)
@@ -156,5 +156,19 @@ done
 
 echo "==> Pro DJ third-party libraries ready at $TP"
 find "$TP" -name '*.a' -o -name '*.so' | sort
+for abi in "${ABIS[@]}"; do
+  for required in \
+    "oboe/include/oboe/Oboe.h" \
+    "oboe/lib/$abi/liboboe.so" \
+    "essentia/include/essentia/essentia.h" \
+    "essentia/lib/$abi/libessentia.a" \
+    "rubberband/include/rubberband/RubberBandStretcher.h" \
+    "rubberband/lib/$abi/librubberband.a"; do
+    if [[ ! -e "$TP/$required" ]]; then
+      echo "missing required third-party artifact: $TP/$required" >&2
+      exit 1
+    fi
+  done
+done
 echo "==> disk usage after third-party build:"
 df -h / /tmp || true
