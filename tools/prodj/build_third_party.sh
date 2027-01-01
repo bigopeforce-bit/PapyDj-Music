@@ -111,7 +111,10 @@ tar -xzf "$WORK/essentia.tar.gz" -C "$WORK/essentia" --strip-components=1
 # computed from Essentia's AlgorithmFactory::create() calls. Building only these
 # keeps CI disk usage and build time low instead of compiling all 283 algos.
 ESSENTIA_ALGOS="AutoCorrelation,BeatTrackerDegara,BeatTrackerMultiFeature,BpmRubato,CartesianToPolar,ERBBands,FFT,Flux,FrameCutter,HFC,HPCP,IIR,Key,KeyExtractor,Magnitude,MelBands,MovingAverage,NoiseAdder,OnsetDetection,OnsetDetectionGlobal,PeakDetection,RhythmExtractor2013,Scale,SpectralPeaks,SpectralWhitening,Spectrum,TempoTapDegara,TempoTapMaxAgreement,TriangularBands,Windowing"
-EIGEN_INC="$(pkg-config --variable=includedir eigen3)"
+EIGEN_INC="$(pkg-config --variable=includedir eigen3 || true)"
+if [[ ! -d "$EIGEN_INC/Eigen" ]]; then
+  EIGEN_INC="/usr/include/eigen3"
+fi
 for abi in "${ABIS[@]}"; do
   target="$(abi_target "$abi")"
   wrapper="$WORK/waf-bin-$abi"
