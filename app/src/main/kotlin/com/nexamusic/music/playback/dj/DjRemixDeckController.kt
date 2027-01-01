@@ -314,26 +314,8 @@ class DjRemixDeckController(
         for (i in start until end) {
             val item = runCatching { primary.getMediaItemAt(i) }.getOrNull() ?: continue
             val mediaId = item.mediaId ?: continue
-            // Touch smart analysis (cached) and warm DJ engine analysis from known metadata.
+            // Warm smart analysis cache (BPM/key/mix cues) used by harmonic filtering and compatible-next suggestions.
             runCatching { smartAnalysisFor(mediaId) }
-            val existing = djEngine.analysisFor(mediaId)
-            if (existing == null) {
-                // Seed a lightweight analysis from smart analysis so harmonic/BPM filters work before playback.
-                val smart = runCatching { smartAnalysisFor(mediaId) }.getOrNull()
-                if (smart != null && smart.bpm > 0.0) {
-                    val grid = com.nexamusic.music.playback.dj.BeatGrid(
-                        bpm = smart.bpm.toFloat(),
-                        anchorBeatMs = ((smart.firstBeat.takeIf { it > 0.0 } ?: 0.0) * 1000.0).toFloat(),
-                        confidence = smart.beatConfidence.toFloat().coerceIn(0f, 1f),
-                    )
-                    val key = smart.key.takeIf { it.isNotBlank() }?.let {
-                        com.nexamusic.music.playback.dj.MusicalKey(it, smart.keyConfidence.toFloat().coerceIn(0f, 1f))
-                    }
-                    // Only cache when engine has no analysis; use internal map via reflection-free path by scheduling probe not possible.
-                    // Store through a public-safe warm path: enqueue a no-op by ensuring deck snapshot sees this via smartAnalysisFor.
-                    // (DjEngine owns its map; we rely on smartAnalysisFor + queue row rendering.)
-                }
-            }
         }
         refreshProDjStatus()
     }
@@ -645,20 +627,22 @@ class DjRemixDeckController(
         }
     }
 
-    private fun smartLoudnessDb(mediaId: String?): Double? {
+    private fun smartEnergy(mediaId: String?): Double? {
         if (mediaId == null) return null
         val smart = smartAnalysisFor(mediaId) ?: return null
-        return smart.loudnessDbfs.takeIf { !it.isNaN() && it < 0.0 && it > -60.0 }
+        val curve = smart.energyCurve
+        if (curve.isEmpty()) return null
+        return curve.map { it.energy.toDouble() }.average().coerceIn(0.0, 1.0)
     }
 
     fun applyAutoLeveling(baseA: Float = _state.value.deckA.volume, baseB: Float = _state.value.deckB.volume) {
         val st = _state.value
-        val aDb = smartLoudnessDb(st.deckA.mediaId)
-        val bDb = smartLoudnessDb(st.deckB.mediaId)
-        if (aDb == null || bDb == null) return
-        val diff = (aDb - bDb).coerceIn(-8.0, 8.0) // positive means A louder
-        val trimA = (kotlin.math.pow(10.0, (-diff / 2.0) / 20.0)).toFloat().coerceIn(0.65f, 1.0f)
-        val trimB = (kotlin.math.pow(10.0, (diff / 2.0) / 20.0)).toFloat().coerceIn(0.65f, 1.0f)
+        val a = smartEnergy(st.deckA.mediaId) ?: return
+        val b = smartEnergy(st.deckB.mediaId) ?: return
+        // Best-effort leveling proxy: balance by average analyzed energy (no loudness field in TrackAnalysis).
+        val diffDb = ((a - b) * 6.0).coerceIn(-6.0, 6.0)
+        val trimA = (kotlin.math.pow(10.0, (-diffDb / 2.0) / 20.0)).toFloat().coerceIn(0.70f, 1.0f)
+        val trimB = (kotlin.math.pow(10.0, (diffDb / 2.0) / 20.0)).toFloat().coerceIn(0.70f, 1.0f)
         primaryPlayer().volume = (baseA * trimA).coerceIn(0f, 1f)
         standbyPlayerIfCreated()?.volume = (baseB * trimB).coerceIn(0f, 1f)
     }
