@@ -38,9 +38,16 @@ class ProDjStretchAudioProcessor : BaseAudioProcessor() {
     private fun nativeAvailable(): Boolean =
         runCatching { ProDjNative.status().rubberBand }.getOrDefault(false)
 
+    /**
+     * [timeRatio] follows Rubber Band's convention: stretched duration / original duration,
+     * so a tempo speed of 1.08 corresponds to a time ratio of 1 / 1.08.
+     */
     private fun desiredRatio(): Double? {
         if (!keyLock) return null
-        return ProDjTempoPolicy.allowedRatio(1.0, timeRatio, 0.9)?.takeIf { it != 1.0 }
+        val speed = 1.0 / timeRatio
+        return ProDjTempoPolicy.allowedRatio(1.0, speed, 0.9)
+            ?.let { 1.0 / it }
+            ?.takeIf { it != 1.0 }
     }
 
     @Synchronized
@@ -78,6 +85,7 @@ class ProDjStretchAudioProcessor : BaseAudioProcessor() {
         return inputAudioFormat
     }
 
+    @Synchronized
     override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0 || channels == 0 || !stretchActive || handle == 0L) {
@@ -105,6 +113,7 @@ class ProDjStretchAudioProcessor : BaseAudioProcessor() {
         output.flip()
     }
 
+    @Synchronized
     override fun onQueueEndOfStream() {
         val h = handle
         if (h == 0L || !stretchActive || channels == 0) return
@@ -119,6 +128,7 @@ class ProDjStretchAudioProcessor : BaseAudioProcessor() {
 
     override fun onFlush() {
         destroyHandle()
+        applyRatio()
     }
 
     override fun onReset() {

@@ -941,8 +941,9 @@ class DjRemixDeckController(
         ) {
             // Native Rubber Band handles key-locked beatmatch within the safe +/-8% policy,
             // so SonicAudioProcessor in Media3's chain stays at 1.0 to avoid double stretching.
+            // Rubber Band's timeRatio is output duration / input duration (the inverse of tempo speed).
             stretch.keyLock = true
-            stretch.timeRatio = speed.toDouble()
+            stretch.timeRatio = 1.0 / speed.toDouble()
             player.playbackParameters = PlaybackParameters(1f, 1f)
             return
         }
