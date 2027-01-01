@@ -74,21 +74,19 @@ class PapyDjAutonomousDjHost(
         config: AutonomousDjConfig,
         onProgress: suspend (String) -> Unit,
     ): Int = withContext(Dispatchers.IO) {
-        var items = if (config.preferLocalLibrary) {
+        val items = if (config.preferLocalLibrary) {
             onProgress("Local library only — remote music sources disabled.")
             buildLocalOnlyItems(config, onProgress, localOnly = true)
         } else {
-            runCatching { buildOnlineItems(config, onProgress) }.getOrElse {
-                onProgress("Online DJ selection unavailable (${it.message ?: "error"}). Falling back to local library…")
-                emptyList()
-            }
-        }
-        if (items.isEmpty() && !config.preferLocalLibrary) {
-            onProgress("No online matches — falling back to local library…")
-            items = runCatching { buildLocalOnlyItems(config, onProgress, localOnly = false) }.getOrDefault(emptyList())
+            buildOnlineItems(config, onProgress)
         }
         if (items.isEmpty()) {
-            onProgress("No playable songs were found. Add songs to your library or connect a music source, then try again.")
+            val reason = if (config.preferLocalLibrary) {
+                "No playable songs found in local library for the selected genres."
+            } else {
+                "No playable songs were found from online music sources. Check your connection/music source and try again."
+            }
+            onProgress(reason)
             return@withContext 0
         }
 
