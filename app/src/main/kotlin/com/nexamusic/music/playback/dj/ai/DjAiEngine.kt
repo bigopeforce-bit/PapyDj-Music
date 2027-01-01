@@ -1057,7 +1057,15 @@ class DjAiEngine(
         val targetBpm = active.bpm.takeIf { it > 0f } ?: candidates.firstOrNull { it.bpm > 0f }?.bpm ?: 120f
         val targetEnergy = effectiveEnergyTarget(_ui.value)
         val preferred = if (_ui.value.mixtapeMode && mixtapeEnergyArc() > 0.78f) 120f else 116f
-        return candidates.minByOrNull { row ->
+        val pool = if (_ui.value.harmonicMatching) {
+            val compatible = candidates.filter { row ->
+                val bpmOk = row.bpm <= 0f || abs(row.bpm - targetBpm) <= 8f || abs(row.bpm * 2f - targetBpm) <= 8f || abs(row.bpm / 2f - targetBpm) <= 8f
+                val keyOk = active.camelotKey.isNullOrBlank() || row.camelotKey.isNullOrBlank() || harmonicDistance(active.camelotKey, row.camelotKey) <= 2
+                bpmOk && keyOk
+            }
+            compatible.ifEmpty { candidates }
+        } else candidates
+        return pool.minByOrNull { row ->
             val base = scoreCandidate(row, targetBpm, active.camelotKey, targetEnergy)
             // In the hype portion of a mixtape, nudge selection toward faster tracks.
             val hypeBias = if (_ui.value.mixtapeMode && row.bpm > 0f && mixtapeEnergyArc() > 0.75f) {

@@ -1001,11 +1001,11 @@ class DjRemixDeckController(
         val standby = if (st.activeDeck == DeckId.A) st.deckB else st.deckA
         if (standby.mediaId == null) return
         val hook = hookEntryMs(standby.id)
-        if (hook != null) {
-            val p = playerFor(standby.id)
-            if (p != null && abs(p.currentPosition - hook) > 4000) p.seekTo(hook)
-        }
-        // keep standby audible in mix path only when crossfader not hard-left; otherwise user hears on transition.
+        val p = playerFor(standby.id)
+        if (hook != null && p != null && abs(p.currentPosition - hook) > 4000) p.seekTo(hook)
+        // Pre-cue: ensure standby is prepared/paused at hook and report it; actual audible preview is via crossfader/monitor when user moves it.
+        if (p != null && p.playbackState == Player.STATE_IDLE) p.prepare()
+        _state.update { it.copy(statusBanner = "Pre-cued ${standby.title.take(28)} @ ${((hook ?: 0L)/1000)}s") }
     }
 
     fun refreshMixHistory() {
