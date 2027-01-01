@@ -78,7 +78,7 @@ class ProDjStretchAudioProcessor : BaseAudioProcessor() {
         return inputAudioFormat
     }
 
-    override fun onQueueInput(inputBuffer: ByteBuffer) {
+    override fun queueInput(inputBuffer: ByteBuffer) {
         val remaining = inputBuffer.remaining()
         if (remaining == 0 || channels == 0 || !stretchActive || handle == 0L) {
             if (remaining > 0) {
@@ -98,19 +98,19 @@ class ProDjStretchAudioProcessor : BaseAudioProcessor() {
         inputBuffer.position(base + frames * channels * 2)
 
         val out = runCatching { ProDjNative.processStretcher(handle, floats, false) }.getOrNull()
-        if (out.isNullOrEmpty()) return
+        if (out == null || out.isEmpty()) return
         val pcm = floatsToPcm16(out)
         val output = replaceOutputBuffer(pcm.remaining())
         output.put(pcm)
         output.flip()
     }
 
-    override fun onQueueEndOfStream() {
+    override fun queueEndOfStream() {
         val h = handle
         if (h == 0L || !stretchActive || channels == 0) return
         val drain = floatScratch.takeIf { it.size == channels * 1024 } ?: FloatArray(channels * 1024)
         val out = runCatching { ProDjNative.processStretcher(h, drain, true) }.getOrNull()
-        if (out.isNullOrEmpty()) return
+        if (out == null || out.isEmpty()) return
         val pcm = floatsToPcm16(out)
         val output = replaceOutputBuffer(pcm.remaining())
         output.put(pcm)
