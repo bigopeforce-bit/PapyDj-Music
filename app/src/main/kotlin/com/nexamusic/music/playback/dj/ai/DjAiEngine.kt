@@ -1361,27 +1361,6 @@ class DjAiEngine(
     private fun lerp(a: Float, b: Float, p: Float): Float = a + (b - a) * p
     private fun ease(p: Float): Float = (p * p * (3f - 2f * p)).coerceIn(0f, 1f)
 
-    private fun persist() {
-        val s = _ui.value
-        prefs.edit()
-            .putString("mode", s.mode.name)
-            .putString("personality", s.personality.name)
-            .putFloat("mixingIntensity", s.mixingIntensity)
-            .putFloat("effectsIntensity", s.effectsIntensity)
-            .putFloat("energyTarget", s.energyTarget)
-            .putBoolean("autoDrums", s.autoDrums)
-            .putBoolean("autoEffects", s.autoEffects)
-            .putBoolean("mixtapeMode", s.mixtapeMode)
-            .putInt("mixtapeSegmentSeconds", s.mixtapeSegmentSeconds)
-            .putString("history", s.history.joinToString("\u001f"))
-            .putString("lastAction", s.lastAction)
-            .putString("armedAction", s.armedAction)
-            .putString("nextTrackTitle", s.nextTrackTitle ?: "")
-            .putString("nextTrackArtist", s.nextTrackArtist ?: "")
-            .putLong("lastTransitionAtMs", lastTransitionAtMs)
-            .apply()
-    }
-
     private fun loadUiState(): DjAiUiState {
         val mode = runCatching { DjAiMode.valueOf(prefs.getString("mode", DjAiMode.OFF.name)!!) }.getOrDefault(DjAiMode.OFF)
         val personality = runCatching { DjPersonality.valueOf(prefs.getString("personality", DjPersonality.OPEN_FORMAT.name)!!) }.getOrDefault(DjPersonality.OPEN_FORMAT)
