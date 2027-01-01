@@ -105,7 +105,7 @@ class ProDjStretchAudioProcessor : BaseAudioProcessor() {
         output.flip()
     }
 
-    override fun queueEndOfStream() {
+    override fun onQueueEndOfStream() {
         val h = handle
         if (h == 0L || !stretchActive || channels == 0) return
         val drain = floatScratch.takeIf { it.size == channels * 1024 } ?: FloatArray(channels * 1024)
