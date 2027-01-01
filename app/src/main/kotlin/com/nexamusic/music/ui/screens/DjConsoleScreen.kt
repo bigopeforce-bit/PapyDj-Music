@@ -76,6 +76,8 @@ import com.nexamusic.music.playback.dj.DjSamplePad
 import com.nexamusic.music.playback.dj.HotCuePoint
 import com.nexamusic.music.playback.dj.ai.DjAiMode
 import com.nexamusic.music.playback.dj.ai.DjPersonality
+import com.nexamusic.music.playback.dj.ai.EnergyCurvePreset
+import com.nexamusic.music.playback.dj.ai.TransitionStylePref
 import com.nexamusic.music.ui.component.SymbolIcon
 import com.nexamusic.music.ui.component.sf
 import com.nexamusic.music.ui.component.shapes.ContinuousRoundedRectangle
@@ -268,9 +270,9 @@ fun DjConsoleScreen(
                             .clickable {
                                 if (ai.running) controller.aiEngine.stop("Stopped by user")
                                 else {
-                                    controller.aiEngine.setAutoDrums(true)
-                                    controller.aiEngine.setAutoEffects(true)
-                                    controller.aiEngine.startAutonomous()
+                                    controller.refreshProDjStatus()
+                                    controller.preAnalyzeUpcoming()
+                                    controller.aiEngine.startAutoDj()
                                 }
                             }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -303,17 +305,37 @@ fun DjConsoleScreen(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SnapPill("AFRO MIX", ai.personality == DjPersonality.AFROBEATS && ai.running, AppleTokens.AccentGold, Modifier.weight(1f)) {
-                        controller.aiEngine.setPersonality(DjPersonality.AFROBEATS)
-                        controller.aiEngine.setAutoDrums(true)
-                        controller.aiEngine.setAutoEffects(true)
-                        controller.aiEngine.startAutonomous()
+                        controller.refreshProDjStatus(); controller.preAnalyzeUpcoming(); controller.aiEngine.startAutoDj(DjPersonality.AFROBEATS)
                     }
                     SnapPill("AMAPIANO MIX", ai.personality == DjPersonality.AMAPIANO && ai.running, IosTheme.colors.systemPurple, Modifier.weight(1f)) {
-                        controller.aiEngine.setPersonality(DjPersonality.AMAPIANO)
-                        controller.aiEngine.setAutoDrums(true)
-                        controller.aiEngine.setAutoEffects(true)
-                        controller.aiEngine.startAutonomous()
+                        controller.refreshProDjStatus(); controller.preAnalyzeUpcoming(); controller.aiEngine.startAutoDj(DjPersonality.AMAPIANO)
                     }
+                }
+                Text(state.proDjEngineStatus, fontSize = 10.sp, color = if (state.proDjEngineActive) IosTheme.colors.systemGreen else IosTheme.colors.secondaryLabel)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SnapPill(if (ai.autoLeveling) "AUTO LEVEL ON" else "AUTO LEVEL OFF", ai.autoLeveling, IosTheme.colors.systemGreen, Modifier.weight(1f)) { controller.aiEngine.setAutoLeveling(!ai.autoLeveling) }
+                    SnapPill(if (ai.harmonicMatching) "HARMONIC ON" else "HARMONIC OFF", ai.harmonicMatching, IosTheme.colors.systemPurple, Modifier.weight(1f)) { controller.aiEngine.setHarmonicMatching(!ai.harmonicMatching) }
+                    SnapPill(if (ai.preCuePreview) "PRE-CUE ON" else "PRE-CUE OFF", ai.preCuePreview, IosTheme.colors.systemCyan, Modifier.weight(1f)) { controller.aiEngine.setPreCuePreview(!ai.preCuePreview) }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("TRANSITION", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = IosTheme.colors.secondaryLabel)
+                    TransitionStylePref.entries.forEach { style ->
+                        SnapPill(style.label, ai.transitionStyle == style, IosTheme.colors.systemOrange) { controller.aiEngine.setTransitionStyle(style) }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(6, 10, 14, 18).forEach { sec ->
+                        SnapPill("${sec}s", ai.transitionLengthSec == sec, IosTheme.colors.systemBlue, Modifier.weight(1f)) { controller.aiEngine.setTransitionLengthSec(sec) }
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("ENERGY CURVE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = IosTheme.colors.secondaryLabel)
+                    EnergyCurvePreset.entries.forEach { preset ->
+                        SnapPill(preset.label, ai.energyPreset == preset, AppleTokens.AccentGold) { controller.aiEngine.setEnergyPreset(preset) }
+                    }
+                }
+                if (ai.compatibleNext.isNotEmpty()) {
+                    Text("Compatible next: ${ai.compatibleNext.take(3).joinToString(" • ")}", fontSize = 10.sp, color = IosTheme.colors.secondaryLabel, maxLines = 2)
                 }
                 DspSliderRow(
                     label = "AI MIX INTENSITY",
@@ -959,6 +981,19 @@ fun DjConsoleScreen(
                 }
             }
 
+            // Recording gain meter
+            GlassSectionCard {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("MIX RECORD LEVEL", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = IosTheme.colors.secondaryLabel)
+                    Text(if (state.isRecording) "${state.recordingLevelDb.toInt()} dB" else "idle", fontSize = 12.sp, color = if (state.recordingLevelDb > -6f) AppleTokens.AccentRed else IosTheme.colors.systemGreen)
+                }
+                val level = ((state.recordingLevelDb + 60f) / 60f).coerceIn(0f, 1f)
+                Box(modifier = Modifier.fillMaxWidth().height(10.dp).clip(ContinuousRoundedRectangle(6.dp)).background(Color.White.copy(alpha = 0.10f))) {
+                    Box(modifier = Modifier.fillMaxWidth(level).height(10.dp).background(if (state.recordingLevelDb > -6f) AppleTokens.AccentRed else IosTheme.colors.systemGreen))
+                }
+                Text("Auto-limiter active on recording to prevent clipping.", fontSize = 10.sp, color = IosTheme.colors.secondaryLabel)
+            }
+
             // Saved Mix History (Play, Export M4A, Share, Delete)
             if (state.recordedMixes.isNotEmpty()) {
                 GlassSectionCard {
@@ -996,6 +1031,9 @@ fun DjConsoleScreen(
                                 SnapPill(label = "M4A", active = false, tint = IosTheme.colors.systemCyan) {
                                     controller.exportSavedMixToM4a(mix.path)
                                 }
+                            }
+                            SnapPill(label = "TXT", active = false, tint = IosTheme.colors.systemOrange) {
+                                controller.exportMixTracklist(mix.path)
                             }
                             SnapPill(label = "SHARE", active = false, tint = IosTheme.colors.systemPurple) {
                                 controller.shareSavedMix(mix.path)

@@ -66,6 +66,24 @@ class DjMixTapeRecorder {
     private val _lastSavedPath = MutableStateFlow<String?>(null)
     val lastSavedPath: StateFlow<String?> = _lastSavedPath.asStateFlow()
 
+    private val _levelDb = MutableStateFlow(-60f)
+    val levelDb: StateFlow<Float> = _levelDb.asStateFlow()
+
+    private val trackEvents = mutableListOf<String>()
+    @Volatile private var startedAtEpochMs: Long = 0L
+    @Volatile private var coverArtSource: String? = null
+
+    fun markTrack(title: String, artist: String, deck: String) {
+        if (!_isRecording.value) return
+        val ts = _recordedMs.value
+        val mm = (ts / 60000L).toInt()
+        val ss = ((ts / 1000L) % 60).toInt()
+        val line = String.format(Locale.US, "%02d:%02d  [%s] %s — %s", mm, ss, deck, title, artist)
+        synchronized(lock) { trackEvents.add(line) }
+    }
+
+    fun setCoverArtSource(pathOrUrl: String?) { coverArtSource = pathOrUrl }
+
     fun startRecording(context: Context): Boolean = synchronized(lock) {
         if (_isRecording.value) return@synchronized true
         val dir = resolveMixDir(context)
@@ -81,7 +99,10 @@ class DjMixTapeRecorder {
             secondaryQueue.clear()
             samplerQueue.clear()
             secondaryQueuedBytes = 0
+            trackEvents.clear()
+            startedAtEpochMs = System.currentTimeMillis()
             _recordedMs.value = 0L
+            _levelDb.value = -60f
             _isRecording.value = true
             true
         }.getOrElse {
@@ -127,6 +148,18 @@ class DjMixTapeRecorder {
             }
 
             val validBytes = if (finalBytes === mixScratch) mixValidBytes else finalBytes.size
+            // Simple RMS level meter for UI gain meter.
+            runCatching {
+                val buf = ByteBuffer.wrap(finalBytes, 0, validBytes).order(ByteOrder.LITTLE_ENDIAN)
+                var sum = 0.0
+                var n = 0
+                while (buf.remaining() >= 2) { val v = buf.short / 32768.0; sum += v*v; n++ }
+                if (n > 0) {
+                    val rms = kotlin.math.sqrt(sum / n)
+                    val db = if (rms <= 0.00001) -60f else (20.0 * kotlin.math.log10(rms)).toFloat().coerceIn(-60f, 0f)
+                    _levelDb.value = db
+                }
+            }
             runCatching {
                 outStream.write(finalBytes, 0, validBytes)
                 bytesWritten += validBytes
@@ -217,6 +250,32 @@ class DjMixTapeRecorder {
             context.startActivity(Intent.createChooser(intent, "Share PapyDj Mix").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
+
+    fun exportTracklist(sourcePath: String, queueTitles: List<String> = emptyList(), coverArt: String? = null): String? = runCatching {
+        val src = File(sourcePath)
+        if (!src.exists()) return@runCatching null
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(startedAtEpochMs.takeIf { it > 0L } ?: src.lastModified()))
+        val txt = File(src.parentFile, src.nameWithoutExtension + "_tracklist.txt")
+        val body = buildString {
+            appendLine("PapyDj Music Mix Tracklist")
+            appendLine("Mix: ${src.name}")
+            appendLine("Created: $stamp")
+            appendLine("Duration: ${(_recordedMs.value/1000L)}s")
+            val cover = coverArt ?: coverArtSource
+            if (!cover.isNullOrBlank()) appendLine("Cover art: $cover")
+            appendLine()
+            appendLine("Timeline:")
+            val events = synchronized(lock) { trackEvents.toList() }
+            if (events.isEmpty()) appendLine("(no tracked transitions yet)") else events.forEach { appendLine(it) }
+            if (queueTitles.isNotEmpty()) {
+                appendLine()
+                appendLine("Queue:")
+                queueTitles.forEachIndexed { i, t -> appendLine("${i+1}. $t") }
+            }
+        }
+        txt.writeText(body)
+        txt.absolutePath
+    }.getOrNull()
 
     fun exportMixToM4a(wavPath: String): String? = runCatching {
         val wav = File(wavPath)

@@ -138,6 +138,8 @@ class DjAiEngine(
         // Kick off immediately so START feels instant (load/play/prep/mix), not after the first 450ms tick.
         scope.launch {
             try {
+                controller.refreshProDjStatus()
+                controller.preAnalyzeUpcoming()
                 val st = controller.state.value
                 val (active, standby) = activeStandby(st)
                 ensurePlayback(st, active, standby)
@@ -270,6 +272,38 @@ class DjAiEngine(
     fun setMixtapeSegmentSeconds(v: Int) {
         _ui.update { it.copy(mixtapeSegmentSeconds = v.coerceIn(45, 180), lastAction = "Mixtape segment: ${v}s") }
         persist()
+    }
+    fun setTransitionStyle(v: TransitionStylePref) { _ui.update { it.copy(transitionStyle = v, lastAction = "Transition: ${v.label}") }; persist() }
+    fun setTransitionLengthSec(v: Int) { _ui.update { it.copy(transitionLengthSec = v.coerceIn(2, 24), lastAction = "Transition length: ${v}s") }; persist() }
+    fun setEnergyPreset(v: EnergyCurvePreset) { _ui.update { it.copy(energyPreset = v, lastAction = "Energy curve: ${v.label}") }; persist() }
+    fun setAutoLeveling(v: Boolean) { _ui.update { it.copy(autoLeveling = v, lastAction = if (v) "Auto leveling ON" else "Auto leveling OFF") }; persist() }
+    fun setHarmonicMatching(v: Boolean) { _ui.update { it.copy(harmonicMatching = v, lastAction = if (v) "Harmonic matching ON" else "Harmonic matching OFF") }; persist() }
+    fun setPreCuePreview(v: Boolean) { _ui.update { it.copy(preCuePreview = v, lastAction = if (v) "Pre-cue preview ON" else "Pre-cue preview OFF") }; persist() }
+
+    /** One-tap automatic start used by DJ start buttons: enables all automatic assist features. */
+    fun startAutoDj(personality: DjPersonality? = null) {
+        if (personality != null) setPersonality(personality)
+        _ui.update {
+            it.copy(
+                autoDrums = true,
+                autoEffects = true,
+                autoLeveling = true,
+                harmonicMatching = true,
+                preCuePreview = true,
+                mixtapeMode = true,
+                transitionStyle = TransitionStylePref.AUTO,
+                energyPreset = if (personality == DjPersonality.AMAPIANO || personality == DjPersonality.AFROBEATS) EnergyCurvePreset.DETTY_DECEMBER else it.energyPreset,
+                energyTarget = when (personality) {
+                    DjPersonality.AMAPIANO, DjPersonality.AFROBEATS, DjPersonality.CLUB, DjPersonality.EDM -> max(it.energyTarget, 0.78f)
+                    DjPersonality.LOUNGE -> 0.55f
+                    else -> max(it.energyTarget, 0.7f)
+                },
+                mixingIntensity = max(it.mixingIntensity, 0.68f),
+                effectsIntensity = max(it.effectsIntensity, 0.55f),
+            )
+        }
+        persist()
+        startAutonomous()
     }
 
     fun requestSuggestion(prompt: String) {
@@ -722,6 +756,7 @@ class DjAiEngine(
         }
         if (_ui.value.mixtapeMode) parkAtHook(to, announce = false)
         if (!toDeck.isPlaying) ai { controller.togglePlayPause(to) }
+        ai { controller.markRecordingTrack(to) }
         if (fromDeck.bpm > 0f && toDeck.bpm > 0f) {
             _ui.update { it.copy(activity = "Beatmatching decks (${fromDeck.bpm.roundToInt()} → ${toDeck.bpm.roundToInt()} BPM)") }
             ai { controller.syncBpm(to) }
@@ -944,8 +979,10 @@ class DjAiEngine(
         val (active, standby) = activeStandby(st)
         val next = pickNextTrack(st, active, standby)
         val rem = remainingMs(active)
+        val compatible = compatibleNextTracks(st, active, standby)
         val sugg = buildList {
             if (next != null) add("Next: ${next.title} (${formatBpm(next.bpm)} ${next.camelotKey ?: ""})".trim())
+            if (compatible.isNotEmpty()) add("Compatible: ${compatible.take(2).joinToString(" / ") { "${it.title} ${it.camelotKey ?: ""}".trim() }}")
             if (active.bpm > 0f && standby.bpm > 0f) {
                 val diff = abs(active.bpm - standby.bpm)
                 add(if (diff < 2f) "BPM aligned (${active.bpm.roundToInt()}/${standby.bpm.roundToInt()})" else "Sync BPM (diff ${"%.1f".format(diff)})")
@@ -955,12 +992,22 @@ class DjAiEngine(
                 add(if (d <= 1) "Harmonic match ${active.camelotKey}→${next.camelotKey}" else "Key move ${active.camelotKey}→${next.camelotKey}")
             }
             if (_ui.value.mixtapeMode) {
-                add("Energy arc ${"%.0f".format(mixtapeEnergyArc()*100)}% • hook ${_ui.value.mixtapeSegmentSeconds}s")
+                add("Energy arc ${"%.0f".format(effectiveEnergyTarget(_ui.value)*100)}% • hook ${_ui.value.mixtapeSegmentSeconds}s")
             }
             if (rem > 0) add("Mix window in ~${(max(0, rem / 1000 - 15)).toInt()}s")
             add("Style: ${_ui.value.personality.label} • ${flavorFor(_ui.value).label}${if (_ui.value.mixtapeMode) " • Mixtape" else ""}")
         }
-        _ui.update { it.copy(suggestions = sugg.take(5)) }
+        _ui.update { it.copy(suggestions = sugg.take(5), compatibleNext = compatible.take(4).map { "${it.title} (${formatBpm(it.bpm)} ${it.camelotKey ?: ""})".trim() }) }
+    }
+
+    private fun compatibleNextTracks(st: DjConsoleState, active: DeckUiState, standby: DeckUiState): List<QueueTrackRow> {
+        val candidates = st.queueTracks.filter { row -> row.mediaId != active.mediaId && row.mediaId != standby.mediaId }
+        val targetBpm = active.bpm.takeIf { it > 0f } ?: return candidates.take(4)
+        return candidates.filter { row ->
+            val bpmOk = row.bpm <= 0f || abs(row.bpm - targetBpm) <= 8f || abs(row.bpm * 2 - targetBpm) <= 8f || abs(row.bpm / 2 - targetBpm) <= 8f
+            val keyOk = !_ui.value.harmonicMatching || active.camelotKey.isNullOrBlank() || row.camelotKey.isNullOrBlank() || harmonicDistance(active.camelotKey, row.camelotKey) <= 2
+            bpmOk && keyOk
+        }.sortedBy { scoreCandidate(it, targetBpm, active.camelotKey, effectiveEnergyTarget(_ui.value)) }.take(4)
     }
 
     private fun assistantHint(st: DjConsoleState, active: DeckUiState, standby: DeckUiState, next: QueueTrackRow?): String {
@@ -1132,13 +1179,32 @@ class DjAiEngine(
         return (0.99f + (arc - 0.55f) * 0.08f).coerceIn(0.98f, 1.04f)
     }
 
-    private fun effectiveEnergyTarget(uiState: DjAiUiState): Float =
-        if (uiState.mixtapeMode) (uiState.energyTarget * 0.30f + mixtapeEnergyArc() * 0.70f).coerceIn(0.3f, 1f)
-        else uiState.energyTarget
+    private fun effectiveEnergyTarget(uiState: DjAiUiState): Float {
+        val arc = mixtapeEnergyArc()
+        val preset = when (uiState.energyPreset) {
+            EnergyCurvePreset.AUTO -> if (uiState.mixtapeMode) arc else uiState.energyTarget
+            EnergyCurvePreset.WARMUP -> 0.45f
+            EnergyCurvePreset.BUILD -> ((uiState.energyTarget + arc) / 2f).coerceIn(0.35f, 0.9f)
+            EnergyCurvePreset.PEAK -> 0.92f
+            EnergyCurvePreset.COOLDOWN -> 0.45f
+            EnergyCurvePreset.DETTY_DECEMBER -> arc
+        }
+        return if (uiState.mode == DjAiMode.AUTONOMOUS) preset.coerceIn(0f, 1f) else uiState.energyTarget
+    }
 
-    private fun flavorFor(uiState: DjAiUiState): TransitionFlavor =
-        if (uiState.mixtapeMode) chooseMixtapeFlavor(uiState)
-        else chooseFlavor(uiState.personality, uiState.mixingIntensity)
+    private fun flavorFor(uiState: DjAiUiState): TransitionFlavor {
+        val manual = when (uiState.transitionStyle) {
+            TransitionStylePref.AUTO -> null
+            TransitionStylePref.SMOOTH_BLEND -> TransitionFlavor.SMOOTH_BLEND
+            TransitionStylePref.BASS_SWAP -> TransitionFlavor.BASS_SWAP
+            TransitionStylePref.FILTER_SWEEP -> TransitionFlavor.FILTER_SWEEP
+            TransitionStylePref.DROP_SWAP -> TransitionFlavor.DROP_SWAP
+            TransitionStylePref.QUICK_CUT -> TransitionFlavor.QUICK_CUT
+            TransitionStylePref.ECHO_OUT -> TransitionFlavor.ECHO_OUT
+            TransitionStylePref.BACKSPIN -> TransitionFlavor.BACKSPIN
+        }
+        return manual ?: if (uiState.mixtapeMode) chooseMixtapeFlavor(uiState) else chooseFlavor(uiState.personality, uiState.mixingIntensity)
+    }
 
     /** Rotates bass swaps, quick cuts, echo outs and drop swaps to mirror a live mixtape. */
     private fun chooseMixtapeFlavor(uiState: DjAiUiState): TransitionFlavor {
@@ -1186,7 +1252,9 @@ class DjAiEngine(
     }
 
     private fun plannedDurationMs(uiState: DjAiUiState, flavor: TransitionFlavor = chooseFlavor(uiState.personality, uiState.mixingIntensity)): Long {
-        val base = when (flavor) {
+        val base = if (uiState.transitionStyle != TransitionStylePref.AUTO) {
+            (uiState.transitionLengthSec * 1000L).coerceIn(2_000L, 24_000L)
+        } else when (flavor) {
             TransitionFlavor.QUICK_CUT -> 1200L
             TransitionFlavor.BACKSPIN -> 1800L
             TransitionFlavor.DROP_SWAP -> 2500L
@@ -1195,7 +1263,7 @@ class DjAiEngine(
             TransitionFlavor.BASS_SWAP -> 8000L
             TransitionFlavor.SMOOTH_BLEND -> 10000L
         }
-        val mixtapeScale = if (uiState.mixtapeMode) 0.75f else 1f
+        val mixtapeScale = if (uiState.mixtapeMode && uiState.transitionStyle == TransitionStylePref.AUTO) 0.75f else 1f
         return (base * (0.8f + uiState.mixingIntensity * 0.6f) * mixtapeScale).toLong().coerceAtLeast(1_000L)
     }
 
@@ -1335,10 +1403,44 @@ class DjAiEngine(
             armedAction = prefs.getString("armedAction", "").orEmpty(),
             nextTrackTitle = prefs.getString("nextTrackTitle", "").takeIf { !it.isNullOrBlank() },
             nextTrackArtist = prefs.getString("nextTrackArtist", "").takeIf { !it.isNullOrBlank() },
+            transitionStyle = runCatching { TransitionStylePref.valueOf(prefs.getString("transitionStyle", TransitionStylePref.AUTO.name)!!) }.getOrDefault(TransitionStylePref.AUTO),
+            transitionLengthSec = prefs.getInt("transitionLengthSec", 10),
+            energyPreset = runCatching { EnergyCurvePreset.valueOf(prefs.getString("energyPreset", EnergyCurvePreset.DETTY_DECEMBER.name)!!) }.getOrDefault(EnergyCurvePreset.DETTY_DECEMBER),
+            autoLeveling = prefs.getBoolean("autoLeveling", true),
+            harmonicMatching = prefs.getBoolean("harmonicMatching", true),
+            preCuePreview = prefs.getBoolean("preCuePreview", true),
             // Audio is never auto-resumed on process restart; the user resumes explicitly.
             status = if (restored) "Session restored — resume when ready" else "AI DJ idle",
             activity = if (restored) "Previous session restored. Decks and playback are unchanged." else "",
         )
+    }
+
+    private fun persist() {
+        val s = _ui.value
+        prefs.edit()
+            .putInt("mode", s.mode.ordinal)
+            .putInt("personality", s.personality.ordinal)
+            .putFloat("mixingIntensity", s.mixingIntensity)
+            .putFloat("effectsIntensity", s.effectsIntensity)
+            .putFloat("energyTarget", s.energyTarget)
+            .putBoolean("autoDrums", s.autoDrums)
+            .putBoolean("autoEffects", s.autoEffects)
+            .putBoolean("mixtapeMode", s.mixtapeMode)
+            .putInt("mixtapeSegmentSeconds", s.mixtapeSegmentSeconds)
+            .putString("transitionStyle", s.transitionStyle.name)
+            .putInt("transitionLengthSec", s.transitionLengthSec)
+            .putString("energyPreset", s.energyPreset.name)
+            .putBoolean("autoLeveling", s.autoLeveling)
+            .putBoolean("harmonicMatching", s.harmonicMatching)
+            .putBoolean("preCuePreview", s.preCuePreview)
+            .putString("lastAction", s.lastAction)
+            .putString("armedAction", s.armedAction)
+            .putString("nextTrackTitle", s.nextTrackTitle)
+            .putString("nextTrackArtist", s.nextTrackArtist)
+            .putString("history", s.history.take(8).joinToString("\u001f"))
+            .putLong("lastTransitionAtMs", lastTransitionAtMs)
+            .putString("recentMediaIds", recentMediaIds.takeLast(30).joinToString("|"))
+            .apply()
     }
 
     private fun logDecision(message: String) {

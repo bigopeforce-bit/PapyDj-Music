@@ -26,6 +26,9 @@ enum class TransitionFlavor(val label: String) {
     DROP_SWAP("Drop Swap"),
 }
 
+enum class TransitionStylePref(val label: String) { AUTO("Auto"), SMOOTH_BLEND("Smooth"), BASS_SWAP("Bass Swap"), FILTER_SWEEP("Filter"), DROP_SWAP("Drop"), QUICK_CUT("Quick Cut"), ECHO_OUT("Echo Out"), BACKSPIN("Backspin") }
+enum class EnergyCurvePreset(val label: String) { AUTO("Auto Arc"), WARMUP("Warmup"), BUILD("Build"), PEAK("Peak"), COOLDOWN("Cooldown"), DETTY_DECEMBER("Detty December") }
+
 data class DjAiUiState(
     val mode: DjAiMode = DjAiMode.OFF,
     val personality: DjPersonality = DjPersonality.OPEN_FORMAT,
@@ -50,6 +53,13 @@ data class DjAiUiState(
     val armedAction: String = "",
     /** Exact action APPLY will commit in assistant mode; shown before the user commits. */
     val preview: String = "",
+    val transitionStyle: TransitionStylePref = TransitionStylePref.AUTO,
+    val transitionLengthSec: Int = 10,
+    val energyPreset: EnergyCurvePreset = EnergyCurvePreset.DETTY_DECEMBER,
+    val autoLeveling: Boolean = true,
+    val harmonicMatching: Boolean = true,
+    val preCuePreview: Boolean = true,
+    val compatibleNext: List<String> = emptyList(),
 )
 
 data class DjAiDecisionLog(
