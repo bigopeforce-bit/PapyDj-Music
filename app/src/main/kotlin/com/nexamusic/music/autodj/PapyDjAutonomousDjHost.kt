@@ -74,14 +74,21 @@ class PapyDjAutonomousDjHost(
         config: AutonomousDjConfig,
         onProgress: suspend (String) -> Unit,
     ): Int = withContext(Dispatchers.IO) {
-        val items = if (config.preferLocalLibrary) {
+        var items = if (config.preferLocalLibrary) {
             onProgress("Local library only — remote music sources disabled.")
-            buildLocalOnlyItems(config, onProgress)
+            buildLocalOnlyItems(config, onProgress, localOnly = true)
         } else {
-            buildOnlineItems(config, onProgress)
+            runCatching { buildOnlineItems(config, onProgress) }.getOrElse {
+                onProgress("Online DJ selection unavailable (${it.message ?: "error"}). Falling back to local library…")
+                emptyList()
+            }
+        }
+        if (items.isEmpty() && !config.preferLocalLibrary) {
+            onProgress("No online matches — falling back to local library…")
+            items = runCatching { buildLocalOnlyItems(config, onProgress, localOnly = false) }.getOrDefault(emptyList())
         }
         if (items.isEmpty()) {
-            onProgress("No playable songs were found. Check your music library or connected music source.")
+            onProgress("No playable songs were found. Add songs to your library or connect a music source, then try again.")
             return@withContext 0
         }
 
@@ -150,20 +157,27 @@ class PapyDjAutonomousDjHost(
         return finalResult.toMediaItems()
     }
 
-    /** Local-only selection: never calls remote search, orders with the app's BPM/key orderer. */
+    /** Local selection: orders with the app's BPM/key orderer. Falls back to any available songs when local-only has none. */
     private suspend fun buildLocalOnlyItems(
         config: AutonomousDjConfig,
         onProgress: suspend (String) -> Unit,
+        localOnly: Boolean,
     ): List<androidx.media3.common.MediaItem> {
         val keywords = config.genres.filterNot { it == DjGenre.MIXED }
-            .flatMap { genre -> genre.label.lowercase().split(" ", "-").filter { it.length >= 4 } }
+            .flatMap { genre -> genre.label.lowercase().split(" ", "-", "&").filter { it.length >= 3 } }
             .toSet()
-        val all = database.allSearchableSongs(localOnly = true).first()
+        val local = database.allSearchableSongs(localOnly = true).first()
+        val all = if (local.isNotEmpty()) local else if (localOnly) emptyList() else database.allSearchableSongs(localOnly = false).first()
+        if (all.isEmpty()) {
+            onProgress(if (localOnly) "No downloaded/local songs found." else "No songs found in your library.")
+            return emptyList()
+        }
         val matched = all.filter { song ->
-            val haystack = (song.song.title + " " + song.artists.joinToString { it.name }).lowercase()
+            val haystack = (song.song.title + " " + song.artists.joinToString { it.name } + " " + (song.album?.title ?: "")).lowercase()
             keywords.isEmpty() || keywords.any { haystack.contains(it) }
         }
         val candidates = (matched.ifEmpty { all }).take(80)
+        onProgress(if (matched.isNotEmpty()) "Found ${matched.size} matching local songs." else "No exact genre match in library — using ${candidates.size} available songs.")
         val minEnergy = config.energy.minEnergy
         val analyses = database.songAnalyses(
             candidates.map { it.song.id },
