@@ -641,8 +641,8 @@ class DjRemixDeckController(
         val b = smartEnergy(st.deckB.mediaId) ?: return
         // Best-effort leveling proxy: balance by average analyzed energy (no loudness field in TrackAnalysis).
         val diffDb = ((a - b) * 6.0).coerceIn(-6.0, 6.0)
-        val trimA = (kotlin.math.pow(10.0, (-diffDb / 2.0) / 20.0)).toFloat().coerceIn(0.70f, 1.0f)
-        val trimB = (kotlin.math.pow(10.0, (diffDb / 2.0) / 20.0)).toFloat().coerceIn(0.70f, 1.0f)
+        val trimA = (10.0.pow((-diffDb / 2.0) / 20.0)).toFloat().coerceIn(0.70f, 1.0f)
+        val trimB = (10.0.pow((diffDb / 2.0) / 20.0)).toFloat().coerceIn(0.70f, 1.0f)
         primaryPlayer().volume = (baseA * trimA).coerceIn(0f, 1f)
         standbyPlayerIfCreated()?.volume = (baseB * trimB).coerceIn(0f, 1f)
     }
